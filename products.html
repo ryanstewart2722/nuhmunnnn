@@ -47,7 +47,7 @@ body {
 /* Party mode */
 @keyframes hue-cycle { 0% { color: hsl(0,42%,67%); } 44% { color: hsl(158,42%,67%); } 55% { color: hsl(222,42%,67%); } 100% { color: hsl(360,42%,67%); } }
 #nav-center:hover { animation: hue-cycle 1.5s linear infinite; opacity: 1 !important; }
-#party-toggle { background: none; border: none; padding: 0; cursor: pointer; color: #1a1a1a; opacity: 0.45; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); line-height: 0; }
+#party-toggle { background: none; border: none; padding: 0; cursor: pointer !important; color: #1a1a1a; opacity: 0.45; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); line-height: 0; }
 #party-toggle:hover { animation: hue-cycle 1.5s linear infinite; opacity: 1; }
 body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1; }
 
@@ -60,7 +60,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   padding: 0 15px; background: #D9D9D9; z-index: 200; cursor: auto;
   transition: background-color 1.2s ease;
 }
-#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; }
+#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; cursor: pointer !important; }
 #nav a:hover { opacity: 0.5; }
 #nav-center {
   position: absolute; left: 50%; transform: translateX(-50%);
@@ -94,10 +94,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 }
 #canvas.instant { transition: none; }
 
-/* In overview (cat) mode: all title cards visible, year hidden */
-#canvas.cat-view .card-rule,
-#canvas.cat-view .card-meta  { opacity: 1; }
-#canvas.cat-view .card-meta .m-year { display: none; }
+/* In overview (cat) mode, year is hidden — everything else (name, client, rule)
+   is always visible in every mode, same as the product image, so no override
+   is needed for them here. m-year stays in the flex layout at all times (never
+   display:none) — its box is always reserved at full size, only its opacity
+   toggles, so nothing else on the row ever shifts when it appears/disappears. */
+#canvas.cat-view .card-meta .m-year,
+#canvas.cat-view .card.focused .card-meta .m-year { opacity: 0; }
 #canvas.cat-view .card-link  { display: none !important; }
 
 .card {
@@ -131,7 +134,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   transform-origin: 0 0;
 }
 
-/* Meta text */
+/* Meta text
+   Long product/brand names can truncate with "…" in the catalogue grid — this is
+   intentional for now, not a bug, but it's a close margin (some names sit right at
+   the edge of fitting). If longer titles need more room later, adjust one of:
+   - font-size below (smaller text = more characters fit)
+   - .m-year's margin-right (less gap = more room for .m-name)
+   - COLS/GAP in the JS constants further down (wider cards = more room overall) */
 .card-meta {
   position: absolute;
   left: 0;
@@ -142,26 +151,38 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   padding-top: 5px;
   background: transparent;
   transform-origin: 0 0;
+  user-select: none; -webkit-user-select: none;
 }
 .card-meta .m-name   { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .card-meta .m-year   { flex: 0 0 auto; margin-right: 14px; }
 .card-meta .m-client { flex: 0 0 auto; }
 
-/* Gallery: only focused card shows rule + meta */
-#canvas .card-rule {
-  opacity: 0;
-  transition: opacity 0.2s ease, transform 0.55s cubic-bezier(0.25,0.46,0.45,0.94);
-}
+/* .card-rule, .m-name, and .m-client are always visible in every mode, exactly
+   like the product image — no enter/exit animation of their own. They just move
+   and scale continuously via the same counter-scale transform the image already
+   uses (set in JS, applyPos()); when a card isn't focused, that positioning is
+   what puts them off-screen, the same way the image itself goes off-screen.
+   m-year is the one real exception — hidden in catalogue view, visible in focus
+   view — but since its box is always reserved (never display:none), a plain
+   opacity fade is all it needs; it isn't growing from an edge, just appearing
+   in a slot that already exists. */
 #canvas .card-meta {
-  opacity: 0;
-  transition: opacity 0.2s ease, transform 0.55s cubic-bezier(0.25,0.46,0.45,0.94);
+  /* width and transform must animate on the exact same timeline — applyPos() sets
+     both together (width instantly, transform via this transition previously),
+     and any mismatch between them causes a brief window where the rendered box
+     is smaller than its final size, triggering text-overflow:ellipsis truncation
+     that wasn't really needed. Transitioning width too keeps them in lockstep. */
+  transition: width 0.55s cubic-bezier(0.25,0.46,0.45,0.94), transform 0.55s cubic-bezier(0.25,0.46,0.45,0.94);
 }
-#canvas .card.focused .card-rule,
-#canvas .card.focused .card-meta {
+#canvas .card-meta .m-year {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+#canvas .card.focused .card-meta .m-year {
   opacity: 1;
 }
-#canvas.instant .card-rule,
-#canvas.instant .card-meta { transition: none !important; }
+#canvas.instant .card-meta,
+#canvas.instant .card-meta .m-year { transition: none !important; }
 
 /* Cursors */
 body, body * { cursor: none !important; }
@@ -235,13 +256,16 @@ body, body * { cursor: none !important; }
 #pv-overlay {
   position: absolute; inset: 0;
   background: #fff;
-  display: none;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
   overflow-y: scroll; overflow-x: hidden;
   scrollbar-width: none; -ms-overflow-style: none;
   z-index: 400; cursor: auto;
 }
 #pv-overlay::-webkit-scrollbar { display: none; }
-#pv-overlay.visible { display: block; }
+#pv-overlay.visible { opacity: 1; pointer-events: auto; }
 #pv-grid {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
@@ -369,6 +393,15 @@ body, body * { cursor: none !important; }
   <div id="pv-overlay">
     <div id="pv-grid"></div>
   </div>
+  <!-- Bottom-edge blur — always visible in the Product catalogue + Project view, hidden in the zoomed-in object view -->
+  <div id="scroll-blur" style="
+    position:absolute;bottom:0;left:0;right:0;height:180px;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
+    mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
+    opacity:0.6;pointer-events:none;z-index:450;
+    transition:opacity 0.3s ease;
+  "></div>
 </div>
 <div id="mobile-layout"></div>
 <div id="view-toggle">
@@ -460,6 +493,54 @@ const cursorDot   = document.getElementById('cursor-dot');
 const cursorSvg   = document.getElementById('cursor-svg');
 const catCursor   = document.getElementById('cat-cursor');
 const glassCursor = document.getElementById('glass-cursor');
+const scrollBlur  = document.getElementById('scroll-blur');
+const pvOverlay   = document.getElementById('pv-overlay');
+
+// ── Bottom-edge blur (Product catalogue + Project view only) ──
+// Ported from the same visual effect on pax-project.html/flaus-project.html.
+// UNDECIDED: whether this should be constantly visible, or pulse in on scroll and
+// fade back out (like the original project-page effect). Not sure which reads
+// better yet — pick whichever, or try both and compare. Just flip the mode below.
+const SCROLL_BLUR_MODE = 'always'; // 'always' or 'scroll-pulse'
+
+// Used in 'always' mode:
+const SCROLL_BLUR_OPACITY   = 0.6;   // placeholder — tune live
+
+// Used in 'scroll-pulse' mode:
+const SCROLL_BLUR_INTENSITY = 0.012; // how much opacity per pixel of scroll delta
+const SCROLL_BLUR_MAX       = 0.85;  // opacity ceiling
+const SCROLL_BLUR_DECAY_MS  = 120;   // wait after scrolling stops before fading out
+const SCROLL_BLUR_FADE_MS   = 250;   // fade-out duration
+const SCROLL_BLUR_MIN_DELTA = 8;     // ignore tiny/incidental scroll jitter
+let scrollBlurDecayTimer = null;
+let scrollBlurActiveView = true; // false while zoomed into an individual object
+
+function setScrollBlurVisible(visible) {
+  if (!scrollBlur) return;
+  scrollBlurActiveView = visible;
+  if (SCROLL_BLUR_MODE === 'always') {
+    scrollBlur.style.opacity = visible ? SCROLL_BLUR_OPACITY : 0;
+  } else if (!visible) {
+    scrollBlur.style.opacity = 0; // always hidden outside catalogue/Project view, any mode
+  }
+}
+
+function pulseScrollBlur(delta) {
+  if (SCROLL_BLUR_MODE !== 'scroll-pulse' || !scrollBlurActiveView) return;
+  if (!scrollBlur || Math.abs(delta) < SCROLL_BLUR_MIN_DELTA) return;
+  scrollBlur.style.transition = 'none';
+  scrollBlur.style.opacity = Math.min(Math.abs(delta) * SCROLL_BLUR_INTENSITY, SCROLL_BLUR_MAX).toFixed(3);
+  clearTimeout(scrollBlurDecayTimer);
+  scrollBlurDecayTimer = setTimeout(() => {
+    scrollBlur.style.transition = 'opacity ' + SCROLL_BLUR_FADE_MS + 'ms ease';
+    scrollBlur.style.opacity = '0';
+  }, SCROLL_BLUR_DECAY_MS);
+}
+
+// Elements that keep the native pointer (no custom cursor stacked on top) — the
+// view-toggle pill and the actual nav/footer links, NOT the bars' empty space
+// (which should still show the circle cursor, same as #bl/#br).
+const NATIVE_CURSOR_SELECTOR = '#view-toggle, #nav a, #party-toggle';
 
 let VW, VH, cardW, imgH, cardH;
 let focusCol = 1, focusRow = 2, hoverDir = null;
@@ -468,6 +549,9 @@ let catMode = true;
 let catScrollY = 0;
 let catHoverCard = null;
 let pillTimer = null;
+let justZoomedIn = false; // true right after entering the zoomed view; makes the first pill take longer to appear
+const ZOOM_IN_PILL_DELAY_MS = 350; // placeholder — tune live
+const PILL_DELAY_MS = 200;
 
 function measure() {
   VW = clip.clientWidth;
@@ -616,16 +700,35 @@ function setViewMode(mode) {
 
 function zoomToGallery(index) {
   clearTimeout(pillTimer); pillTimer = null;
+  justZoomedIn = true;
   focusRow = Math.floor(index / COLS);
   focusCol = index % COLS;
   catMode  = false;
   canvas.classList.remove('cat-view');
   applyPos(true);
   updateLink();
-  catCursor.style.display = 'none';
-  requestAnimationFrame(() => {
-    catCursor.style.transform = 'translate(-50%,-50%) rotate(45deg)';
-  });
+  setScrollBlurVisible(false);
+  // Show a generic × immediately at the last known mouse position — it's always a
+  // safe, correct-enough default (matches "click to zoom out") and keeps the cursor
+  // visible the whole time. We don't check overObject/pill logic here since the
+  // canvas hasn't actually moved to its new position yet (stale geometry, see below).
+  // But DO skip showing it over excluded global UI (view-toggle/nav/footer) — those
+  // keep the native pointer, and stacking our glyph on top looks like a double cursor.
+  catCursor.textContent = '+';
+  catCursor.style.transform = 'translate(-50%,-50%) rotate(45deg)';
+  if (lastMouse) {
+    const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
+    const overExcludedUI = !!(elAtMouse && elAtMouse.closest(NATIVE_CURSOR_SELECTOR));
+    if (overExcludedUI) {
+      catCursor.style.display = 'none';
+    } else {
+      catCursor.style.left = lastMouse.clientX + 'px';
+      catCursor.style.top  = lastMouse.clientY + 'px';
+      catCursor.style.display = 'block';
+    }
+  }
+  cursorWrap.style.display = 'none';
+  refreshCursorAfterTransition();
 }
 
 function zoomToCatalogue() {
@@ -640,11 +743,41 @@ function zoomToCatalogue() {
   canvas.classList.add('cat-view');
   applyPos(true);
   updateLink();
+  setScrollBlurVisible(true);
+  // Show the catalogue's default "+" (click to zoom in) immediately, same reasoning
+  // as zoomToGallery() — keep the cursor visible instead of hiding it while we wait
+  // for the settled geometry to refine the exact hover state. Same UI-exclusion
+  // check as zoomToGallery() — don't stack our glyph over the native pointer.
   cursorWrap.style.display = 'none';
-  catCursor.style.display  = 'none';
-  requestAnimationFrame(() => {
-    catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
-  });
+  catCursor.textContent = '+';
+  catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
+  if (lastMouse) {
+    const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
+    const overExcludedUI = !!(elAtMouse && elAtMouse.closest(NATIVE_CURSOR_SELECTOR));
+    if (overExcludedUI) {
+      catCursor.style.display = 'none';
+    } else {
+      catCursor.style.left = lastMouse.clientX + 'px';
+      catCursor.style.top  = lastMouse.clientY + 'px';
+      catCursor.style.display = 'block';
+    }
+  }
+  refreshCursorAfterTransition();
+}
+
+// The immediate updateCursor() call above runs before the canvas has actually
+// finished moving to its new zoom position, so "am I over the card?" can be
+// stale until the next real mousemove. Re-check once the transition settles,
+// so the cursor corrects itself even if the mouse never moves.
+// NOTE: 550ms must match #canvas's `transition: transform 0.55s ...` duration in the CSS above.
+const CANVAS_TRANSITION_MS = 550;
+let refreshCursorTimer = null;
+function refreshCursorAfterTransition() {
+  // Clear any previous pending refresh — without this, rapidly zooming in/out
+  // repeatedly stacks up multiple stale timeouts, and an old one can fire late
+  // using outdated focusRow/focusCol, incorrectly flashing the wrong cursor state.
+  clearTimeout(refreshCursorTimer);
+  refreshCursorTimer = setTimeout(() => { if (lastMouse) updateCursor(lastMouse); }, CANVAS_TRANSITION_MS);
 }
 
 // ── View mode (Product / Project overlay) ─────────────────────
@@ -707,6 +840,7 @@ function setPvMode(on) {
     zoomToCatalogue();
   }
   if (on) {
+    setScrollBlurVisible(true);
     const slots = document.querySelectorAll('.pv-slot');
     slots.forEach(function(slot) {
       slot.style.opacity = '0';
@@ -722,13 +856,64 @@ function setPvMode(on) {
   }
 }
 
-document.addEventListener('mousemove', e => {
+// ── Pixel-alpha hit-testing for the focused card ──────────────
+// The "View Project" cursor should only trigger over the actual (non-transparent)
+// product pixels, not the empty space inside the card's bounding box, with a
+// small fuzzy margin so thin parts of a product aren't frustratingly hard to hover.
+const ALPHA_FUZZ_PX = 10;      // placeholder — screen-px margin around opaque pixels, tune live
+const ALPHA_THRESHOLD = 10;    // placeholder — alpha (0-255) above this counts as "opaque", tune live
+const alphaCanvasCache = new Map(); // src -> { ctx, w, h }
+
+function preloadAlphaMasks() {
+  const srcs = new Set(projects.map(p => p.img));
+  srcs.forEach(src => {
+    if (alphaCanvasCache.has(src)) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      alphaCanvasCache.set(src, { ctx, w: img.naturalWidth, h: img.naturalHeight });
+    };
+    img.src = src;
+  });
+}
+
+// cardPxW/cardPxH = the focused card's on-screen image-box size in px (cardW*zoomLevel, imgH*zoomLevel)
+function isOverOpaquePixel(src, localX, localY, cardPxW, cardPxH) {
+  const entry = alphaCanvasCache.get(src);
+  if (!entry) return true; // not loaded yet — fall back to the bounding-box behavior
+  const { ctx, w, h } = entry;
+  const u = localX / cardPxW, v = localY / cardPxH;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+  const px = Math.round(u * w), py = Math.round(v * h);
+  const scale = w / cardPxW; // image px per screen px
+  const r = Math.max(1, Math.round(ALPHA_FUZZ_PX * scale));
+  const x0 = Math.max(0, px - r), y0 = Math.max(0, py - r);
+  const x1 = Math.min(w, px + r), y1 = Math.min(h, py + r);
+  const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > ALPHA_THRESHOLD) return true;
+  }
+  return false;
+}
+
+let lastMouse = null;
+
+function updateCursor(e) {
   if (pvMode) {
     catCursor.style.display = 'none';
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.closest(NATIVE_CURSOR_SELECTOR)) {
+      glassCursor.style.display = 'none';
+      cursorWrap.style.display  = 'none';
+      return;
+    }
     glassCursor.style.left = e.clientX + 'px';
     glassCursor.style.top  = e.clientY + 'px';
     glassCursor.style.display = 'block';
-    const el   = document.elementFromPoint(e.clientX, e.clientY);
     const slot = el && el.closest('.pv-slot');
     if (slot) {
       cursorWrap.textContent = 'View Project →';
@@ -744,20 +929,46 @@ document.addEventListener('mousemove', e => {
   }
 
   if (catMode) {
+    // ── reads ──
     const r = clip.getBoundingClientRect();
     const ins = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!ins) { catCursor.style.display = 'none'; cursorWrap.style.display = 'none'; return; }
+    // Check for links (native pointer) regardless of ins — the frame (#bl/#br/#nav/#footer)
+    // is outside #clip's bounds, but its own links still need to suppress our cursor.
     const elUnderCat = document.elementFromPoint(e.clientX, e.clientY);
-    if (elUnderCat && elUnderCat.closest('#view-toggle')) { catCursor.style.display = 'none'; cursorWrap.style.display = 'none'; return; }
-    const { tx, ty, scale } = getPos();
-    const cx = (e.clientX - r.left - tx) / scale;
-    const cy = (e.clientY - r.top  - ty) / scale;
-    const col = Math.floor(cx / (cardW+GAP));
-    const row = Math.floor(cy / (cardH+VGAP));
-    const onCard = col >= 0 && col < COLS && row >= 0 && row < ROWS &&
-                   (cx - col*(cardW+GAP)) <= cardW && (cy - row*(cardH+VGAP)) <= cardH;
-    const cards = canvas.querySelectorAll('.card');
+    const overToggle = !!(elUnderCat && elUnderCat.closest(NATIVE_CURSOR_SELECTOR));
+    let onCard = false, row = -1, col = -1, cards = null;
+    if (ins && !overToggle) {
+      const { tx, ty, scale } = getPos();
+      const cx = (e.clientX - r.left - tx) / scale;
+      const cy = (e.clientY - r.top  - ty) / scale;
+      col = Math.floor(cx / (cardW+GAP));
+      row = Math.floor(cy / (cardH+VGAP));
+      onCard = col >= 0 && col < COLS && row >= 0 && row < ROWS &&
+               (cx - col*(cardW+GAP)) <= cardW && (cy - row*(cardH+VGAP)) <= cardH;
+      cards = canvas.querySelectorAll('.card');
+    }
     const hovCard = onCard ? cards[row * COLS + col] : null;
+
+    // ── writes ──
+    if (overToggle) {
+      // Over an actual link (view-toggle/nav link/party-toggle) — native pointer shows.
+      catCursor.style.display   = 'none';
+      cursorWrap.style.display  = 'none';
+      glassCursor.style.display = 'none';
+      if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
+      return;
+    }
+    if (!ins) {
+      // Frame area (#bl/#br/#nav/#footer empty space) — no native pointer here, so
+      // show the circle cursor instead of leaving nothing visible.
+      catCursor.style.display  = 'none';
+      cursorWrap.style.display = 'none';
+      glassCursor.style.left    = e.clientX + 'px';
+      glassCursor.style.top     = e.clientY + 'px';
+      glassCursor.style.display = 'block';
+      if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
+      return;
+    }
     if (hovCard !== catHoverCard) {
       if (catHoverCard) catHoverCard.classList.remove('hovered');
       catHoverCard = hovCard;
@@ -770,6 +981,7 @@ document.addEventListener('mousemove', e => {
     catCursor.style.display = 'block';
     cursorWrap.style.display = 'none';
     cursorDot.style.display  = 'none';
+    glassCursor.style.display = 'none';
     return;
   }
 
@@ -777,16 +989,41 @@ document.addEventListener('mousemove', e => {
   const r   = clip.getBoundingClientRect();
   const ins = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
 
-  const fp      = projects[focusRow * COLS + focusCol];
-  const cr      = canvas.getBoundingClientRect();
-  const cardL   = cr.left + focusCol * (cardW + GAP) * zoomLevel;
-  const cardT   = cr.top  + focusRow * (cardH + VGAP) * zoomLevel;
-  const overCard = fp &&
-    e.clientX >= cardL && e.clientX <= cardL + cardW * zoomLevel &&
-    e.clientY >= cardT && e.clientY <= cardT + cardH * zoomLevel;
+  const fp = projects[focusRow * COLS + focusCol];
+  // Read the focused card's REAL rendered position/size directly from the DOM,
+  // instead of recomputing it by hand from zoomLevel/GAP/etc — that manual math
+  // has been an unreliable source of bugs (stale mid-transition, drift from the
+  // actual layout). The browser's own measurement is always correct.
+  const focusedCardEl = canvas.querySelector('.card.focused');
+  const cardRect = focusedCardEl ? focusedCardEl.getBoundingClientRect() : null;
+  const cardL = cardRect ? cardRect.left : 0;
+  const cardT = cardRect ? cardRect.top  : 0;
+  const overCard = fp && cardRect &&
+    e.clientX >= cardRect.left && e.clientX <= cardRect.right &&
+    e.clientY >= cardRect.top  && e.clientY <= cardRect.bottom;
+
+  // "Over the object" is stricter than "over the card" near the top of the image —
+  // only the actual (non-transparent) product pixels count there, with a small fuzzy
+  // margin, so hovering empty space well above/beside the object doesn't trigger it.
+  // But the product PNGs have their own transparent padding at the bottom of the
+  // image box (the object doesn't fill the whole box), and the gap + title text
+  // below the image are part of the same hoverable unit — so everything from the
+  // lower portion of the image box downward counts unconditionally, no pixel check.
+  const imgEl  = focusedCardEl ? focusedCardEl.querySelector('.card-img') : null;
+  const imgRect = imgEl ? imgEl.getBoundingClientRect() : null;
+  const imgPxW = imgRect ? imgRect.width  : 0;
+  const imgPxH = imgRect ? imgRect.height : 0;
+  const TITLE_ZONE_START_FRAC = 0.6; // placeholder — tune live; fraction of image height below which hovering always counts
+  const localX = e.clientX - cardL, localY = e.clientY - cardT;
+  const overTitle = overCard && fp &&
+    localY > imgPxH * TITLE_ZONE_START_FRAC && localX >= 0 && localX <= imgPxW;
+  const overObject = overCard && fp && (
+    overTitle ||
+    (localY <= imgPxH * TITLE_ZONE_START_FRAC && isOverOpaquePixel(fp.img, localX, localY, imgPxW, imgPxH))
+  );
 
   const elUnder = document.elementFromPoint(e.clientX, e.clientY);
-  const overUI  = !!(elUnder && elUnder.closest('#view-toggle, #nav, #footer'));
+  const overUI  = !!(elUnder && elUnder.closest(NATIVE_CURSOR_SELECTOR));
 
   const EDGE_H = 200, EDGE_V = 80;
   const nearL = (e.clientX - r.left)   < EDGE_H && focusCol > 0;
@@ -807,10 +1044,15 @@ document.addEventListener('mousemove', e => {
   // ── All DOM writes after reads ───────────────────────────────────────────
 
   if (!ins) {
+    // Outside #clip entirely — the gray frame (#bl/#br/#nav/#footer), which sits
+    // outside #clip's bounds on all four edges. All four show the generic glass
+    // cursor uniformly — none of them get the native pointer.
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display  = 'none';
-    catCursor.style.display   = 'none';
-    glassCursor.style.display = 'none';
+    cursorWrap.style.display = 'none';
+    catCursor.style.display  = 'none';
+    glassCursor.style.left    = e.clientX + 'px';
+    glassCursor.style.top     = e.clientY + 'px';
+    glassCursor.style.display = 'block';
     hoverDir = null;
     return;
   }
@@ -828,7 +1070,7 @@ document.addEventListener('mousemove', e => {
   glassCursor.style.display = 'none';
 
   // Over focused card with pill destination (hasPage or confidential)
-  if (overCard && fp && (fp.hasPage || fp.confidential)) {
+  if (overObject && fp && (fp.hasPage || fp.confidential)) {
     // Always track position
     cursorWrap.style.left = e.clientX + 'px';
     cursorWrap.style.top  = e.clientY + 'px';
@@ -841,21 +1083,23 @@ document.addEventListener('mousemove', e => {
       catCursor.style.display = 'block';
     }
     if (!pillTimer) {
+      const delay = justZoomedIn ? ZOOM_IN_PILL_DELAY_MS : PILL_DELAY_MS;
       pillTimer = setTimeout(() => {
         pillTimer = null;
+        justZoomedIn = false;
         cursorWrap.textContent = fp.confidential ? 'Confidential' : 'View Project →';
         cursorWrap.classList.toggle('confidential', !!fp.confidential);
         cursorWrap.style.opacity = '1';
         cursorWrap.style.display = 'block';
         catCursor.style.display  = 'none';
-      }, 200);
+      }, delay);
     }
     hoverDir = null;
     return;
   }
 
   // Over dead-end card (no page, not confidential) — show × immediately
-  if (overCard && fp && !fp.hasPage && !fp.confidential) {
+  if (overObject && fp && !fp.hasPage && !fp.confidential) {
     clearTimeout(pillTimer); pillTimer = null;
     cursorWrap.style.display = 'none';
     catCursor.textContent = '+';
@@ -877,6 +1121,11 @@ document.addEventListener('mousemove', e => {
   catCursor.style.left    = e.clientX + 'px';
   catCursor.style.top     = e.clientY + 'px';
   catCursor.style.display = 'block';
+}
+
+document.addEventListener('mousemove', e => {
+  lastMouse = { clientX: e.clientX, clientY: e.clientY };
+  updateCursor(lastMouse);
 });
 
 clip.addEventListener('click', e => {
@@ -886,31 +1135,30 @@ clip.addEventListener('click', e => {
     const { tx, ty, scale } = getPos();
     const cx = (e.clientX - r.left - tx) / scale;
     const cy = (e.clientY - r.top  - ty) / scale;
+    // Clicking anywhere in the grid zooms into the nearest card — including the
+    // gaps between cards — instead of requiring a precise hit on the card itself.
     const col = Math.floor(cx / (cardW+GAP));
     const row = Math.floor(cy / (cardH+VGAP));
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
-    if ((cx - col*(cardW+GAP)) > cardW || (cy - row*(cardH+VGAP)) > cardH) return;
     const idx = row * COLS + col;
     if (idx < projects.length) zoomToGallery(idx);
     return;
   }
-  // Check focused card hit zone
-  const fp2 = projects[focusRow * COLS + focusCol];
-  if (fp2) {
-    const cr2  = canvas.getBoundingClientRect();
-    const cL2  = cr2.left + focusCol * (cardW + GAP) * zoomLevel;
-    const cT2  = cr2.top  + focusRow * (cardH + VGAP) * zoomLevel;
-    const hit  = e.clientX >= cL2 && e.clientX <= cL2 + cardW * zoomLevel &&
-                 e.clientY >= cT2 && e.clientY <= cT2 + cardH * zoomLevel;
-    if (hit) {
-      if (fp2.hasPage && fp2.href) { window.location.href = fp2.href; }
-      // confidential and dead-end cards do nothing on click (stay in place)
-      return;
-    }
+  // Click always does whatever the currently-visible cursor indicates —
+  // no separate hit-testing, no timers. Whatever's on screen is the truth.
+  // Cancel the real <a> overlay's own native navigation here; we decide
+  // below whether to actually navigate (via location.href) or not.
+  e.preventDefault();
+  if (cursorWrap.style.display === 'block') {
+    // Pill is showing: a real project navigates; "Confidential" has nowhere
+    // to go, so it zooms back out instead.
+    const fp2 = projects[focusRow * COLS + focusCol];
+    if (fp2 && fp2.hasPage && fp2.href) { window.location.href = fp2.href; }
+    else { zoomToCatalogue(); }
+    return;
   }
-  // Directional arrow zone → navigate
   if (hoverDir !== null) { navTo(hoverDir); return; }
-  // Gap / exit zone → back to catalogue
+  // × cursor showing (off-card gap, dead-end card, or pending-pill delay) → zoom out
   zoomToCatalogue();
 });
 
@@ -948,6 +1196,7 @@ clip.addEventListener('wheel', e => {
     const tx = Math.round((VW - cW*s) / 2);
     canvas.classList.add('instant');
     canvas.style.transform = `translate(${tx}px,${catScrollY + CAT_TOP_PAD}px) scale(${s})`;
+    pulseScrollBlur(delta); // no-op unless SCROLL_BLUR_MODE is 'scroll-pulse'
     return;
   }
   e.preventDefault();
@@ -973,6 +1222,19 @@ clip.addEventListener('wheel', e => {
   setTimeout(() => { swipeLocked = false; swipeAccX = 0; swipeAccY = 0; }, 900);
 }, { passive: false });
 
+// Project view scrolls natively, which doesn't fire 'mousemove' — so if the user
+// scrolls without moving the mouse, whatever image was under the (now-stationary)
+// cursor keeps showing its old hover text even after scrolling it away. Re-check
+// cursor state on scroll too.
+let pvLastScrollTop = 0;
+if (pvOverlay) {
+  pvOverlay.addEventListener('scroll', () => {
+    if (lastMouse) updateCursor(lastMouse);
+    const st = pvOverlay.scrollTop;
+    pulseScrollBlur(st - pvLastScrollTop); // no-op unless SCROLL_BLUR_MODE is 'scroll-pulse'
+    pvLastScrollTop = st;
+  });
+}
 
 function buildMobileLayout() {
   const container = document.getElementById('mobile-layout');
@@ -1023,6 +1285,7 @@ function init() {
 window.addEventListener('resize', init);
 init();
 setPvMode(true);
+preloadAlphaMasks();
 
 // ── View toggle listeners ──
 document.getElementById('vt-product').addEventListener('click', () => setPvMode(false));
