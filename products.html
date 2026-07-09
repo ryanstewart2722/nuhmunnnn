@@ -556,7 +556,21 @@ function showGlassLabel(x, y, text, confidential) {
 
 function hideGlassCursor() {
   glassHasLabel = false;
-  glassCursor.classList.remove('visible');
+  glassCursor.classList.remove('visible', 'has-label');
+}
+
+// Holds the pill on screen through a brief "off object" reading instead of
+// unwinding immediately — see PILL_LEAVE_GRACE_MS above for why this exists.
+function armPillLeaveGrace() {
+  if (pillLeaveTimer) return; // already pending
+  pillLeaveTimer = setTimeout(() => {
+    pillLeaveTimer = null;
+    // Commit to leaving *before* re-evaluating — otherwise updateCursor() lands
+    // right back in this same "still off object" branch with the pill still
+    // marked as showing, which just re-arms another grace timer forever.
+    hideGlassCursor();
+    if (lastMouse) updateCursor(lastMouse);
+  }, PILL_LEAVE_GRACE_MS);
 }
 
 // ── Bottom-edge blur (Product catalogue + Project view only) ──
@@ -614,6 +628,15 @@ let catHoverCard = null;
 let pillTimer = null;
 let justZoomedIn = false; // true right after entering the zoomed view; makes the first pill take longer to appear
 const ZOOM_IN_PILL_DELAY_MS = 350; // placeholder — tune live
+
+// The pixel-alpha hit-test genuinely flips true/false within a couple of screen
+// px right at the object's silhouette edge — expected for a per-pixel test, but
+// a real mouse's natural jitter crosses that boundary constantly. With the pill
+// now fading in/out instead of hard-swapping, that boundary jitter became a
+// visible flicker. This grace timer holds the pill through brief blips instead
+// of unwinding on every momentary "off object" reading.
+let pillLeaveTimer = null;
+const PILL_LEAVE_GRACE_MS = 140;
 
 // ── Rotating arrow glyph ──
 // One glyph rotated via transform for all 8 directions, instead of swapping
@@ -776,6 +799,7 @@ function setViewMode(mode) {
 
 function zoomToGallery(index) {
   clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   justZoomedIn = true;
   focusRow = Math.floor(index / COLS);
   focusCol = index % COLS;
@@ -810,6 +834,7 @@ function zoomToGallery(index) {
 
 function zoomToCatalogue() {
   clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   // Keep focused card vertically centered after scale change
   const cH = ROWS*cardH + (ROWS-1)*VGAP;
   const maxScroll = Math.max(0, Math.ceil(cH + CAT_TOP_PAD + CAT_BOT_PAD) - VH);
@@ -911,6 +936,8 @@ function setPvMode(on) {
   if (overlay) overlay.classList.toggle('visible', on);
   document.getElementById('vt-product').classList.toggle('active', !on);
   document.getElementById('vt-project').classList.toggle('active',  on);
+  clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   hideGlassCursor();
   cursorDot.style.display  = 'none';
   catCursor.style.display  = 'none';
@@ -1113,6 +1140,7 @@ function updateCursor(e) {
     // outside #clip's bounds on all four edges. All four show the generic glass
     // cursor uniformly — none of them get the native pointer.
     clearTimeout(pillTimer); pillTimer = null;
+    clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
     catCursor.style.display  = 'none';
     showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
@@ -1121,6 +1149,7 @@ function updateCursor(e) {
 
   if (overUI) {
     clearTimeout(pillTimer); pillTimer = null;
+    clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
     catCursor.style.display   = 'none';
     showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
@@ -1128,6 +1157,7 @@ function updateCursor(e) {
   }
   // Over focused card with pill destination (hasPage or confidential)
   if (overObject && fp && (fp.hasPage || fp.confidential)) {
+    clearTimeout(pillLeaveTimer); pillLeaveTimer = null; // back over the object — cancel any pending leave
     // Show × immediately while pill is pending
     if (!glassHasLabel) {
       hideGlassCursor(); // hide the dot before showing the × glyph
@@ -1161,6 +1191,7 @@ function updateCursor(e) {
   // Over dead-end card (no page, not confidential) — show × immediately
   if (overObject && fp && !fp.hasPage && !fp.confidential) {
     clearTimeout(pillTimer); pillTimer = null;
+    if (glassHasLabel) { armPillLeaveGrace(); return; }
     hideGlassCursor();
     catCursor.textContent = '+';
     catCursor.classList.remove('arrow-mode');
@@ -1174,6 +1205,7 @@ function updateCursor(e) {
 
   // Off card — cancel any pending pill, show arrow or ×
   clearTimeout(pillTimer); pillTimer = null;
+  if (glassHasLabel) { armPillLeaveGrace(); return; }
   hideGlassCursor();
   hoverDir = arrowDir;
   if (arrowDir) {
@@ -1232,6 +1264,7 @@ clip.addEventListener('click', e => {
 
 document.addEventListener('mouseleave', () => {
   clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   hideGlassCursor();
   catCursor.style.display   = 'none';
 });
