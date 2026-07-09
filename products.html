@@ -217,11 +217,11 @@ body, body * { cursor: none !important; }
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.75);
   opacity: 0; transform: translate(-50%,-50%) scale(0.4);
   user-select: none; -webkit-user-select: none;
-  transition: width 0.4s cubic-bezier(0.4,0,0.2,1),
-              height 0.4s cubic-bezier(0.4,0,0.2,1),
-              padding 0.4s cubic-bezier(0.4,0,0.2,1),
-              opacity 0.22s ease,
-              transform 0.32s cubic-bezier(0.4,0,0.2,1);
+  transition: width 0.26s cubic-bezier(0.4,0,0.2,1),
+              height 0.26s cubic-bezier(0.4,0,0.2,1),
+              padding 0.26s cubic-bezier(0.4,0,0.2,1),
+              opacity 0.18s ease,
+              transform 0.26s cubic-bezier(0.4,0,0.2,1);
 }
 #glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
 #glass-cursor .gc-label {
@@ -636,7 +636,7 @@ const ZOOM_IN_PILL_DELAY_MS = 350; // placeholder — tune live
 // visible flicker. This grace timer holds the pill through brief blips instead
 // of unwinding on every momentary "off object" reading.
 let pillLeaveTimer = null;
-const PILL_LEAVE_GRACE_MS = 140;
+const PILL_LEAVE_GRACE_MS = 60; // just enough to swallow one boundary-jitter frame, not enough to feel laggy
 
 // ── Rotating arrow glyph ──
 // One glyph rotated via transform for all 8 directions, instead of swapping
