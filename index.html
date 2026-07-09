@@ -43,9 +43,10 @@ body * { cursor: none !important; }
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  transform: translate(-50%,-50%);
-  display: none;
+  opacity: 0; transform: translate(-50%,-50%) scale(0.4);
+  transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.4,0,0.2,1);
 }
+#glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
 
 /* ── Frame ── */
 #bl { position: fixed; top: 0; left: 0; bottom: 0; width: 15px; background: #D9D9D9; z-index: 950; pointer-events: none; transition: background-color 1.2s ease; }
@@ -125,12 +126,13 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   line-height: 1;
   color: #ffffff;
   mix-blend-mode: exclusion;
-  transform: translate(-50%, -50%);
   white-space: nowrap;
-  display: none;
   user-select: none;
   -webkit-user-select: none;
+  opacity: 0; transform: translate(-50%, -50%) scale(0.8);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.4,0,0.2,1);
 }
+#cursor.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 </head>
@@ -247,23 +249,23 @@ const glassCursorEl = document.getElementById('glass-cursor');
 document.addEventListener('mousemove', (e) => {
   glassCursorEl.style.left = e.clientX + 'px';
   glassCursorEl.style.top  = e.clientY + 'px';
-  glassCursorEl.style.display = 'block';
 
   const r      = clip.getBoundingClientRect();
   const inClip = e.clientX >= r.left && e.clientX <= r.right &&
                   e.clientY >= r.top  && e.clientY <= r.bottom;
 
   if (inClip) {
-    cursorEl.style.left    = e.clientX + 'px';
-    cursorEl.style.top     = e.clientY + 'px';
-    cursorEl.style.display = 'block';
-    glassCursorEl.style.display = 'none';
+    cursorEl.style.left = e.clientX + 'px';
+    cursorEl.style.top  = e.clientY + 'px';
+    cursorEl.classList.add('visible');
+    glassCursorEl.classList.remove('visible');
     crossfadeTo(zoneAt(e.clientX, e.clientY));
   } else {
-    cursorEl.style.display = 'none';
+    cursorEl.classList.remove('visible');
+    glassCursorEl.classList.add('visible');
   }
 });
-document.addEventListener('mouseleave', () => { glassCursorEl.style.display = 'none'; });
+document.addEventListener('mouseleave', () => { glassCursorEl.classList.remove('visible'); cursorEl.classList.remove('visible'); });
 
 // ── Party mode (auto-dismisses after 3s on home) ──
 (function() {

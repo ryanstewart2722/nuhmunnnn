@@ -43,9 +43,10 @@ body * { cursor: none !important; }
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  transform: translate(-50%,-50%);
-  display: none;
+  opacity: 0; transform: translate(-50%,-50%) scale(0.4);
+  transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.4,0,0.2,1);
 }
+#glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
 
 /* ── Frame — all 4 strips always fixed ── */
 #bl { position: fixed; top:0; left:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; transition: background-color 1.2s ease; }
@@ -150,11 +151,12 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   font-size: 12px;
   color: #fff;
   mix-blend-mode: difference;
-  transform: translate(-50%, -50%);
-  display: none;
   white-space: nowrap;
   user-select: none; -webkit-user-select: none;
+  opacity: 0; transform: translate(-50%, -50%) scale(0.8);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.4,0,0.2,1);
 }
+#ss-cursor.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
 /* ── Two-column rows ── */
 .row-2 { display:flex; gap:10px; }
@@ -1146,11 +1148,11 @@ function initSlideshows() {
     slot.addEventListener('mousemove', e => {
       const right = (e.clientX - slot.getBoundingClientRect().left) > slot.offsetWidth / 2;
       cursor.textContent = right ? 'Next' : 'Prev';
-      cursor.style.display = 'block';
+      cursor.classList.add('visible');
       cursor.style.left = e.clientX + 'px';
       cursor.style.top  = e.clientY + 'px';
     });
-    slot.addEventListener('mouseleave', () => { cursor.style.display = 'none'; });
+    slot.addEventListener('mouseleave', () => { cursor.classList.remove('visible'); });
   }
 
   // ── Single-slot carousels ──
@@ -1251,9 +1253,12 @@ window.STATUS_HINTS = [
   document.addEventListener('mousemove', function(e) {
     gc.style.left = e.clientX + 'px';
     gc.style.top  = e.clientY + 'px';
-    gc.style.display = 'block';
+    // Yield to the slideshow's Prev/Next pill instead of sitting underneath it —
+    // the dot morphs away while the pill morphs in, same handoff as elsewhere.
+    const overSlideshow = e.target.closest && e.target.closest('.img-slot.ss');
+    gc.classList.toggle('visible', !overSlideshow);
   });
-  document.addEventListener('mouseleave', function() { gc.style.display = 'none'; });
+  document.addEventListener('mouseleave', function() { gc.classList.remove('visible'); });
 })();
 </script>
 <script src="./status.js"></script>

@@ -200,30 +200,36 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 /* Cursors */
 body, body * { cursor: none !important; }
 #view-toggle, #view-toggle * { cursor: pointer !important; }
+/* ── Morphing glass cursor — dot that smoothly grows into a text pill ── */
 #glass-cursor {
   position: fixed; pointer-events: none; z-index: 9990;
-  width: 12px; height: 12px; border-radius: 50%;
+  box-sizing: border-box;
+  top: 0; left: 0;
+  width: 12px; height: 12px;
+  border-radius: 100px;
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  transform: translate(-50%,-50%);
-  display: none;
-}
-#cursor-wrap {
-  position: absolute; pointer-events: none; z-index: 999;
-  transform: translate(-50%,-50%); display: none;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; white-space: nowrap;
+  padding: 0;
   font-family: 'ABCDiatype', Arial, sans-serif;
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.75);
-  background: rgba(236,236,236,0.72);
-  border: 1px solid #d1d1d1;
-  border-radius: 100px;
-  padding: 5px 11px;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  white-space: nowrap;
+  opacity: 0; transform: translate(-50%,-50%) scale(0.4);
   user-select: none; -webkit-user-select: none;
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1),
+              height 0.4s cubic-bezier(0.4,0,0.2,1),
+              padding 0.4s cubic-bezier(0.4,0,0.2,1),
+              opacity 0.22s ease,
+              transform 0.32s cubic-bezier(0.4,0,0.2,1);
 }
-#cursor-wrap.confidential { color: rgba(0,0,0,0.45); }
+#glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+#glass-cursor .gc-label {
+  opacity: 0; transform: translateY(2px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+#glass-cursor.has-label .gc-label { opacity: 1; transform: translateY(0); transition-delay: 0.14s; }
+#glass-cursor .gc-label.confidential { color: rgba(0,0,0,0.45); }
 /* ── "View" cursor for catalogue ── */
 #cat-cursor {
   position: absolute; pointer-events: none; z-index: 9999;
@@ -347,7 +353,7 @@ body, body * { cursor: none !important; }
   /* #bl and #br stay visible on all screen sizes */
 
   #nav a, #nav-center { cursor: auto; }
-  #clip, #cursor-wrap, #cursor-dot { display: none !important; }
+  #clip, #cursor-dot, #glass-cursor { display: none !important; }
 
   #mobile-layout {
     display: block;
@@ -426,10 +432,10 @@ body, body * { cursor: none !important; }
   <span id="status-bar"></span>
   <button id="party-toggle" title="Party Mode"><svg width="51" height="30" viewBox="0 0 51 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M39.0565 20H38.3481C39.4399 18.3361 39.9873 16.6694 39.9873 15C39.9873 14.3472 39.9082 13.7 39.7502 13.0583C39.6272 12.5389 39.4516 12.0389 39.2292 11.5611C39.0857 11.25 38.793 10.7278 38.3452 10H39.0535C39.7414 10.8694 40.2478 11.7444 40.5785 12.6222C40.8595 13.3778 41 14.1694 41 14.9944C41 15.9306 40.8097 16.8361 40.4322 17.7111C40.0546 18.5861 39.595 19.3472 39.0535 20H39.0565ZM34.2825 12.4611C34.6835 12.4611 35.0787 12.5611 35.4679 12.7583C35.8572 12.9556 36.1558 13.2389 36.3724 13.6056C36.589 13.9722 36.6973 14.3556 36.6973 14.75C36.6973 15.3861 36.4602 15.925 35.989 16.3722C35.5177 16.8194 34.9499 17.0444 34.2825 17.0444C33.6151 17.0444 33.0444 16.8194 32.5731 16.3722C32.1019 15.925 31.8648 15.3833 31.8648 14.75C31.8648 14.35 31.9731 13.9694 32.1897 13.6028C32.4063 13.2361 32.7078 12.9556 33.0941 12.7583C33.4805 12.5611 33.8786 12.4611 34.2825 12.4611ZM29.491 12.8306L29.2393 11.4056V10.1306H30.3632V11.4056L30.0998 12.8306H29.491ZM22.0183 14.9889H22.6886C22.6886 15.9667 23.1335 16.7 24.0262 17.1833C24.4712 17.4306 24.919 17.5528 25.3639 17.5528C25.8088 17.5528 26.2566 17.4306 26.7015 17.1833C27.5972 16.6944 28.045 15.9611 28.045 14.9889H28.7153C28.7153 16.2111 28.1563 17.125 27.0381 17.7361C26.4791 18.0417 25.923 18.1944 25.3668 18.1944C24.8107 18.1944 24.2516 18.0417 23.6955 17.7361C22.5803 17.125 22.0242 16.2111 22.0242 14.9889H22.0183ZM20.587 12.8306L20.3353 11.4056V10.1306H21.4593V11.4056L21.1958 12.8306H20.587ZM16.4541 12.4611C16.8551 12.4611 17.2502 12.5611 17.6395 12.7583C18.0259 12.9556 18.3274 13.2389 18.544 13.6056C18.7606 13.9722 18.8688 14.3556 18.8688 14.75C18.8688 15.3861 18.6318 15.925 18.1605 16.3722C17.6893 16.8194 17.1214 17.0444 16.4541 17.0444C15.7867 17.0444 15.2159 16.8194 14.7447 16.3722C14.2734 15.925 14.0364 15.3833 14.0364 14.75C14.0364 14.35 14.1447 13.9694 14.3612 13.6028C14.5778 13.2361 14.8793 12.9556 15.2657 12.7583C15.6521 12.5611 16.0501 12.4611 16.4541 12.4611ZM11.9465 20C11.402 19.3472 10.9425 18.5861 10.5649 17.7111C10.1873 16.8361 10 15.9306 10 14.9944C10 14.1694 10.1405 13.3778 10.4215 12.6222C10.7522 11.7444 11.2586 10.8694 11.9465 10H12.6548C12.2128 10.7222 11.9201 11.2361 11.7767 11.5444C11.5542 12.0222 11.3786 12.5222 11.2498 13.0417C11.0918 13.6917 11.0127 14.3417 11.0127 14.9972C11.0127 16.6667 11.5601 18.3333 12.6519 19.9972H11.9435L11.9465 20Z" fill="currentColor"/></svg></button>
 </div>
-<div id="cursor-wrap">×</div>
 <div id="cursor-dot"></div>
 <div id="cat-cursor">+</div>
-<div id="glass-cursor"></div>
+<div id="glass-cursor"><span class="gc-label"></span></div>
+<span id="gc-measure" style="position:fixed;visibility:hidden;white-space:nowrap;font-family:'ABCDiatype',Arial,sans-serif;font-size:12px;"></span>
 
 <script>
 const COLS=6, ROWS=5, GAP=30, VGAP=8, IMG_RATIO=1.341, META_H=20, CAT_TOP_PAD=22, CAT_BOT_PAD=60;
@@ -502,13 +508,56 @@ const DIRS = {
 
 const clip       = document.getElementById('clip');
 const canvas     = document.getElementById('canvas');
-const cursorWrap  = document.getElementById('cursor-wrap');
 const cursorDot   = document.getElementById('cursor-dot');
 const cursorSvg   = document.getElementById('cursor-svg');
 const catCursor   = document.getElementById('cat-cursor');
 const glassCursor = document.getElementById('glass-cursor');
+const glassLabel  = glassCursor.querySelector('.gc-label');
+const gcMeasure   = document.getElementById('gc-measure');
 const scrollBlur  = document.getElementById('scroll-blur');
 const pvOverlay   = document.getElementById('pv-overlay');
+
+// ── Morphing glass cursor: one element smoothly resizes between a small dot
+// and a pill containing text, instead of two elements hard-swapping display. ──
+let glassHasLabel = false;
+const GC_PAD_X = 11; // must match #glass-cursor's horizontal padding math below
+
+function showGlassDot(x, y) {
+  glassHasLabel = false;
+  glassCursor.classList.remove('has-label');
+  glassLabel.textContent = '';
+  glassLabel.classList.remove('confidential');
+  glassCursor.style.width  = '12px';
+  glassCursor.style.height = '12px';
+  glassCursor.style.padding = '0';
+  glassCursor.style.left = x + 'px';
+  glassCursor.style.top  = y + 'px';
+  glassCursor.classList.add('visible');
+}
+
+function showGlassLabel(x, y, text, confidential) {
+  // Only remeasure/resize when the text actually changes — mousemove fires far
+  // more often than the label does, and forcing layout every frame is wasteful.
+  if (!glassHasLabel || glassLabel.textContent !== text) {
+    glassLabel.textContent = text;
+    gcMeasure.textContent = text;
+    const w = Math.ceil(gcMeasure.getBoundingClientRect().width) + GC_PAD_X * 2;
+    glassCursor.style.width  = w + 'px';
+    glassCursor.style.height = '23px';
+    glassCursor.style.padding = '0 ' + GC_PAD_X + 'px';
+    glassCursor.classList.add('has-label');
+  }
+  glassHasLabel = true;
+  glassLabel.classList.toggle('confidential', !!confidential);
+  glassCursor.style.left = x + 'px';
+  glassCursor.style.top  = y + 'px';
+  glassCursor.classList.add('visible');
+}
+
+function hideGlassCursor() {
+  glassHasLabel = false;
+  glassCursor.classList.remove('visible');
+}
 
 // ── Bottom-edge blur (Product catalogue + Project view only) ──
 // Ported from the same visual effect on pax-project.html/flaus-project.html.
@@ -755,7 +804,7 @@ function zoomToGallery(index) {
       catCursor.style.display = 'block';
     }
   }
-  cursorWrap.style.display = 'none';
+  hideGlassCursor();
   refreshCursorAfterTransition();
 }
 
@@ -776,7 +825,7 @@ function zoomToCatalogue() {
   // as zoomToGallery() — keep the cursor visible instead of hiding it while we wait
   // for the settled geometry to refine the exact hover state. Same UI-exclusion
   // check as zoomToGallery() — don't stack our glyph over the native pointer.
-  cursorWrap.style.display = 'none';
+  hideGlassCursor();
   catCursor.textContent = '+';
   catCursor.classList.remove('arrow-mode');
   catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
@@ -862,7 +911,7 @@ function setPvMode(on) {
   if (overlay) overlay.classList.toggle('visible', on);
   document.getElementById('vt-product').classList.toggle('active', !on);
   document.getElementById('vt-project').classList.toggle('active',  on);
-  cursorWrap.style.display = 'none';
+  hideGlassCursor();
   cursorDot.style.display  = 'none';
   catCursor.style.display  = 'none';
   if (!on) {
@@ -936,23 +985,14 @@ function updateCursor(e) {
     catCursor.style.display = 'none';
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (el && el.closest(NATIVE_CURSOR_SELECTOR)) {
-      glassCursor.style.display = 'none';
-      cursorWrap.style.display  = 'none';
+      hideGlassCursor();
       return;
     }
-    glassCursor.style.left = e.clientX + 'px';
-    glassCursor.style.top  = e.clientY + 'px';
-    glassCursor.style.display = 'block';
     const slot = el && el.closest('.pv-slot');
     if (slot) {
-      cursorWrap.textContent = 'View Project →';
-      cursorWrap.style.left    = e.clientX + 'px';
-      cursorWrap.style.top     = e.clientY + 'px';
-      cursorWrap.style.opacity = '1';
-      cursorWrap.style.display = 'block';
-      glassCursor.style.display = 'none';
+      showGlassLabel(e.clientX, e.clientY, 'View Project →', false);
     } else {
-      cursorWrap.style.display = 'none';
+      showGlassDot(e.clientX, e.clientY);
     }
     return;
   }
@@ -982,8 +1022,7 @@ function updateCursor(e) {
     if (overToggle) {
       // Over an actual link (view-toggle/nav link/party-toggle) — native pointer shows.
       catCursor.style.display   = 'none';
-      cursorWrap.style.display  = 'none';
-      glassCursor.style.display = 'none';
+      hideGlassCursor();
       if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
       return;
     }
@@ -991,10 +1030,7 @@ function updateCursor(e) {
       // Frame area (#bl/#br/#nav/#footer empty space) — no native pointer here, so
       // show the circle cursor instead of leaving nothing visible.
       catCursor.style.display  = 'none';
-      cursorWrap.style.display = 'none';
-      glassCursor.style.left    = e.clientX + 'px';
-      glassCursor.style.top     = e.clientY + 'px';
-      glassCursor.style.display = 'block';
+      showGlassDot(e.clientX, e.clientY);
       if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
       return;
     }
@@ -1009,9 +1045,8 @@ function updateCursor(e) {
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
     catCursor.style.display = 'block';
-    cursorWrap.style.display = 'none';
     cursorDot.style.display  = 'none';
-    glassCursor.style.display = 'none';
+    hideGlassCursor();
     return;
   }
 
@@ -1078,50 +1113,44 @@ function updateCursor(e) {
     // outside #clip's bounds on all four edges. All four show the generic glass
     // cursor uniformly — none of them get the native pointer.
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display = 'none';
     catCursor.style.display  = 'none';
-    glassCursor.style.left    = e.clientX + 'px';
-    glassCursor.style.top     = e.clientY + 'px';
-    glassCursor.style.display = 'block';
+    showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
     return;
   }
 
   if (overUI) {
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display  = 'none';
     catCursor.style.display   = 'none';
-    glassCursor.style.left    = e.clientX + 'px';
-    glassCursor.style.top     = e.clientY + 'px';
-    glassCursor.style.display = 'block';
+    showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
     return;
   }
-  glassCursor.style.display = 'none';
-
   // Over focused card with pill destination (hasPage or confidential)
   if (overObject && fp && (fp.hasPage || fp.confidential)) {
-    // Always track position
-    cursorWrap.style.left = e.clientX + 'px';
-    cursorWrap.style.top  = e.clientY + 'px';
     // Show × immediately while pill is pending
-    if (cursorWrap.style.display !== 'block') {
+    if (!glassHasLabel) {
+      hideGlassCursor(); // hide the dot before showing the × glyph
       catCursor.textContent = '+';
       catCursor.classList.remove('arrow-mode');
       catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
       catCursor.style.left = e.clientX + 'px';
       catCursor.style.top  = e.clientY + 'px';
       catCursor.style.display = 'block';
+    } else {
+      // Pill already showing — keep it tracking the mouse
+      showGlassLabel(e.clientX, e.clientY, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
     }
     if (!pillTimer) {
       const delay = justZoomedIn ? ZOOM_IN_PILL_DELAY_MS : PILL_DELAY_MS;
       pillTimer = setTimeout(() => {
         pillTimer = null;
         justZoomedIn = false;
-        cursorWrap.textContent = fp.confidential ? 'Confidential' : 'View Project →';
-        cursorWrap.classList.toggle('confidential', !!fp.confidential);
-        cursorWrap.style.opacity = '1';
-        cursorWrap.style.display = 'block';
+        // Use the latest mouse position, not the one captured when the delay
+        // started — the mouse has likely moved during the pending delay.
+        const mx = lastMouse ? lastMouse.clientX : e.clientX;
+        const my = lastMouse ? lastMouse.clientY : e.clientY;
+        showGlassLabel(mx, my, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
         catCursor.style.display  = 'none';
       }, delay);
     }
@@ -1132,7 +1161,7 @@ function updateCursor(e) {
   // Over dead-end card (no page, not confidential) — show × immediately
   if (overObject && fp && !fp.hasPage && !fp.confidential) {
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display = 'none';
+    hideGlassCursor();
     catCursor.textContent = '+';
     catCursor.classList.remove('arrow-mode');
     catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
@@ -1145,7 +1174,7 @@ function updateCursor(e) {
 
   // Off card — cancel any pending pill, show arrow or ×
   clearTimeout(pillTimer); pillTimer = null;
-  cursorWrap.style.display = 'none';
+  hideGlassCursor();
   hoverDir = arrowDir;
   if (arrowDir) {
     catCursorRotation = shortestRotationTo(ARROW_ANGLES[arrowDir], catCursorRotation);
@@ -1188,7 +1217,7 @@ clip.addEventListener('click', e => {
   // Cancel the real <a> overlay's own native navigation here; we decide
   // below whether to actually navigate (via location.href) or not.
   e.preventDefault();
-  if (cursorWrap.style.display === 'block') {
+  if (glassHasLabel) {
     // Pill is showing: a real project navigates; "Confidential" has nowhere
     // to go, so it zooms back out instead.
     const fp2 = projects[focusRow * COLS + focusCol];
@@ -1203,9 +1232,8 @@ clip.addEventListener('click', e => {
 
 document.addEventListener('mouseleave', () => {
   clearTimeout(pillTimer); pillTimer = null;
-  cursorWrap.style.display  = 'none';
+  hideGlassCursor();
   catCursor.style.display   = 'none';
-  glassCursor.style.display = 'none';
 });
 
 document.addEventListener('keydown', e => {
