@@ -1205,7 +1205,14 @@ function updateCursor(e) {
 
   // Off card — cancel any pending pill, show arrow or ×
   clearTimeout(pillTimer); pillTimer = null;
-  if (glassHasLabel) { armPillLeaveGrace(); return; }
+  if (glassHasLabel) {
+    // Keep the pill tracking the mouse during the grace window — otherwise it
+    // freezes at the object's edge and the × pops up somewhere else entirely
+    // once the grace period resolves, instead of a continuous handoff.
+    showGlassLabel(e.clientX, e.clientY, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
+    armPillLeaveGrace();
+    return;
+  }
   hideGlassCursor();
   hoverDir = arrowDir;
   if (arrowDir) {
