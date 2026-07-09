@@ -544,7 +544,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     <div id="m-next-label" class="mod" style="font-size:20px;">Next Project</div>
 
     <!-- MODULE 8: Next project card — Figma x:10 y:6442 w:1418 h:306 -->
-    <div id="m-next" class="mod" style="overflow:hidden;cursor:pointer;" onclick="window.location.href='pax-project.html'">
+    <div id="m-next" class="mod" style="overflow:hidden;cursor:pointer;" onclick="goTo('pax-project.html')">
       <div class="img-slot dark loaded" style="position:absolute;inset:0;background-image:url('./images/product-pax-wide.jpg');background-size:cover;background-position:center;"></div>
       <p style="position:absolute;left:20px;top:17px;z-index:2;
                 font-family:'ABCDiatype',Arial,sans-serif;font-size:15px;
@@ -591,13 +591,13 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
           <p class="card-p card-p-indent">Morbi in sem quis dui placerat ornare. Pellentesque odio nisi euismod in pharetra a ultricies in diam. Sed arcu. Cras consequat.</p>
         </div>
 
-        <!-- Credits — default open -->
+        <!-- Credits — default collapsed -->
         <div class="card-section">
           <div class="card-section-head" onclick="toggleSection(this)">
             <span>Credits</span>
-            <span class="rot-x">&#215;</span>
+            <span class="rot-x closed">&#215;</span>
           </div>
-          <div class="s-body">
+          <div class="s-body collapsed">
             <div class="s-body-pad">
             <div class="card-table" id="card-credits">
               <div class="col-a">
@@ -613,13 +613,13 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
           </div>
         </div>
 
-        <!-- Awards — default open -->
+        <!-- Awards — default collapsed -->
         <div class="card-section">
           <div class="card-section-head" onclick="toggleSection(this)">
             <span>Awards</span>
-            <span class="rot-x">&#215;</span>
+            <span class="rot-x closed">&#215;</span>
           </div>
-          <div class="s-body">
+          <div class="s-body collapsed">
             <div class="s-body-pad">
             <div class="card-table" id="card-awards">
               <div class="col-a">
@@ -644,11 +644,11 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
             <div class="s-body-pad">
             <div class="card-also-img img-slot loaded" id="card-also-img"
                  style="width:200px;height:239px;background-image:url('./images/product-pax.jpg');background-size:cover;background-position:center;cursor:pointer;"
-                 onclick="window.location.href='pax-project.html'"></div>
+                 onclick="goTo('pax-project.html')"></div>
             <div class="card-also-meta">
               <span>Pax Smoking Products</span><span>2023</span><span>Pax Technologies</span>
             </div>
-            <p class="card-also-link" onclick="window.location.href='pax-project.html'">View Next →</p>
+            <p class="card-also-link" onclick="goTo('pax-project.html')">View Next →</p>
             </div>
           </div>
         </div>
@@ -1257,6 +1257,7 @@ window.STATUS_HINTS = [
 })();
 </script>
 <script src="./status.js"></script>
+<script src="./page-transition.js"></script>
 
 </body>
 </html>

@@ -240,7 +240,7 @@ function zoneAt(cx, cy) {
 }
 
 clip.addEventListener('click', () => {
-  window.location.href = 'products.html';
+  goTo('products.html');
 });
 
 const glassCursorEl = document.getElementById('glass-cursor');
@@ -305,5 +305,6 @@ window.STATUS_HINTS = [
 ];
 </script>
 <script src="./status.js"></script>
+<script src="./page-transition.js"></script>
 </body>
 </html>

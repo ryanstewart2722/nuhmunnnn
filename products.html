@@ -157,15 +157,17 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 .card-meta .m-year   { flex: 0 0 auto; margin-right: 14px; }
 .card-meta .m-client { flex: 0 0 auto; }
 
-/* .card-rule, .m-name, and .m-client are always visible in every mode, exactly
-   like the product image — no enter/exit animation of their own. They just move
-   and scale continuously via the same counter-scale transform the image already
-   uses (set in JS, applyPos()); when a card isn't focused, that positioning is
-   what puts them off-screen, the same way the image itself goes off-screen.
-   m-year is the one real exception — hidden in catalogue view, visible in focus
-   view — but since its box is always reserved (never display:none), a plain
-   opacity fade is all it needs; it isn't growing from an edge, just appearing
-   in a slot that already exists. */
+/* .card-rule, .m-name, and .m-client are always visible in catalogue overview
+   (see .cat-view rules above) and move/scale continuously via the same
+   counter-scale transform the image already uses (set in JS, applyPos()) — no
+   enter/exit animation of their own there. But in the zoomed-in single-object
+   view, only the focused card's title/rule should show — everything else fades
+   out, since other cards' titles were still readable in the periphery instead
+   of disappearing along with their (mostly off-screen) card.
+   m-year is the one exception even within the focused card — hidden in
+   catalogue view, visible in focus view — but since its box is always reserved
+   (never display:none), a plain opacity fade is all it needs; it isn't growing
+   from an edge, just appearing in a slot that already exists. */
 #canvas .card-meta {
   /* width and transform must animate on the exact same timeline — applyPos() sets
      both together (width instantly, transform via this transition previously),
@@ -181,6 +183,17 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 #canvas .card.focused .card-meta .m-year {
   opacity: 1;
 }
+/* Zoomed-in single-object view: only the focused card's title/rule show. */
+#canvas:not(.cat-view) .card-rule,
+#canvas:not(.cat-view) .card-meta {
+  opacity: 0;
+  transition: opacity 0.3s ease; /* placeholder — tune live */
+}
+#canvas:not(.cat-view) .card.focused .card-rule,
+#canvas:not(.cat-view) .card.focused .card-meta {
+  opacity: 1;
+}
+#canvas.instant .card-rule,
 #canvas.instant .card-meta,
 #canvas.instant .card-meta .m-year { transition: none !important; }
 
@@ -406,7 +419,7 @@ body, body * { cursor: none !important; }
 <div id="mobile-layout"></div>
 <div id="view-toggle">
   <span class="vt-label"        id="vt-project">Project</span>
-  <span class="vt-label active" id="vt-product">Product</span>
+  <span class="vt-label active" id="vt-product">Object</span>
 </div>
 <div id="footer">
   <span id="status-bar"></span>
@@ -1153,7 +1166,7 @@ clip.addEventListener('click', e => {
     // Pill is showing: a real project navigates; "Confidential" has nowhere
     // to go, so it zooms back out instead.
     const fp2 = projects[focusRow * COLS + focusCol];
-    if (fp2 && fp2.hasPage && fp2.href) { window.location.href = fp2.href; }
+    if (fp2 && fp2.hasPage && fp2.href) { goTo(fp2.href); }
     else { zoomToCatalogue(); }
     return;
   }
@@ -1175,7 +1188,7 @@ document.addEventListener('keydown', e => {
   if (catMode) return;
   const m = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' };
   if (m[e.key]) { navTo(m[e.key]); }
-  if (e.key === 'Enter') { const l = document.getElementById('cl' + (focusRow*COLS + focusCol)); if (l && l.href) window.location.href = l.href; }
+  if (e.key === 'Enter') { const l = document.getElementById('cl' + (focusRow*COLS + focusCol)); if (l && l.href) goTo(l.href); }
 });
 
 // ── Trackpad swipe navigation ─────────────────────────────
@@ -1329,5 +1342,6 @@ window.STATUS_HINTS = [
 ];
 </script>
 <script src="./status.js"></script>
+<script src="./page-transition.js"></script>
 </body>
 </html>

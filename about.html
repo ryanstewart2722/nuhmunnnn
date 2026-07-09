@@ -363,7 +363,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   <!-- Mode tabs — top-left -->
   <div id="mode-tabs">
     <span class="mode-tab active" id="tab-canvas" onclick="setMode('canvas')">Canvas</span>
-    <span class="mode-tab" id="tab-emoji" onclick="window.location.href='emoji.html'">Emoji Collage</span>
+    <span class="mode-tab" id="tab-emoji" onclick="goTo('emoji.html')">Emoji Collage</span>
   </div>
 
   <!-- Controls group — bottom-left row -->
@@ -1392,5 +1392,6 @@ window.STATUS_HINTS = [
 })();
 </script>
 <script src="./status.js"></script>
+<script src="./page-transition.js"></script>
 </body>
 </html>
