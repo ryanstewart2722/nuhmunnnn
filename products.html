@@ -931,11 +931,26 @@ function buildProjectView() {
 
 function layoutPv() {}
 
+let pvOverlayShownOnce = false;
 function setPvMode(on) {
   pvMode = on;
   document.body.classList.toggle('pv-active', on);
   const overlay = document.getElementById('pv-overlay');
-  if (overlay) overlay.classList.toggle('visible', on);
+  if (overlay) {
+    if (on && !pvOverlayShownOnce) {
+      // The very first time Project view appears (page load, before the site's own
+      // page-transitioning fade has even revealed the page) skip the overlay's own
+      // 0.4s opacity fade — otherwise the object/catalogue canvas briefly shows
+      // through underneath it, reading as a flash of the wrong view on load.
+      overlay.style.transition = 'none';
+      overlay.classList.add('visible');
+      overlay.offsetHeight; // force reflow so the transition:none actually applies first
+      overlay.style.transition = '';
+      pvOverlayShownOnce = true;
+    } else {
+      overlay.classList.toggle('visible', on);
+    }
+  }
   document.getElementById('vt-product').classList.toggle('active', !on);
   document.getElementById('vt-project').classList.toggle('active',  on);
   clearTimeout(pillTimer); pillTimer = null;
