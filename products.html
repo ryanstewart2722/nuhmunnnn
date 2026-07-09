@@ -233,13 +233,15 @@ body, body * { cursor: none !important; }
 /* ── "View" cursor for catalogue ── */
 #cat-cursor {
   position: absolute; pointer-events: none; z-index: 9999;
-  transform: translate(-50%, -50%); display: none;
+  transform: translate(-50%, -50%);
   font-family: 'ABCDiatype', Arial, sans-serif; font-size: 35px;
   color: #fff; mix-blend-mode: exclusion;
   white-space: nowrap; line-height: 1;
   user-select: none; -webkit-user-select: none;
-  transition: transform 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25,0.46,0.45,0.94), opacity 0.16s ease;
 }
+#cat-cursor.visible { opacity: 1; }
 #cat-cursor.arrow-mode { font-size: 26px; } /* placeholder — arrow glyph reads bigger than +/x at equal font-size, tune live */
 
 /* ── Gallery | Catalogue tab toggle ── */
@@ -821,11 +823,11 @@ function zoomToGallery(index) {
     const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
     const overExcludedUI = !!(elAtMouse && elAtMouse.closest(NATIVE_CURSOR_SELECTOR));
     if (overExcludedUI) {
-      catCursor.style.display = 'none';
+      catCursor.classList.remove('visible');
     } else {
       catCursor.style.left = lastMouse.clientX + 'px';
       catCursor.style.top  = lastMouse.clientY + 'px';
-      catCursor.style.display = 'block';
+      catCursor.classList.add('visible');
     }
   }
   hideGlassCursor();
@@ -858,11 +860,11 @@ function zoomToCatalogue() {
     const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
     const overExcludedUI = !!(elAtMouse && elAtMouse.closest(NATIVE_CURSOR_SELECTOR));
     if (overExcludedUI) {
-      catCursor.style.display = 'none';
+      catCursor.classList.remove('visible');
     } else {
       catCursor.style.left = lastMouse.clientX + 'px';
       catCursor.style.top  = lastMouse.clientY + 'px';
-      catCursor.style.display = 'block';
+      catCursor.classList.add('visible');
     }
   }
   refreshCursorAfterTransition();
@@ -940,7 +942,7 @@ function setPvMode(on) {
   clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   hideGlassCursor();
   cursorDot.style.display  = 'none';
-  catCursor.style.display  = 'none';
+  catCursor.classList.remove('visible');
   if (!on) {
     zoomToCatalogue();
   }
@@ -1009,7 +1011,7 @@ let lastMouse = null;
 
 function updateCursor(e) {
   if (pvMode) {
-    catCursor.style.display = 'none';
+    catCursor.classList.remove('visible');
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (el && el.closest(NATIVE_CURSOR_SELECTOR)) {
       hideGlassCursor();
@@ -1048,7 +1050,7 @@ function updateCursor(e) {
     // ── writes ──
     if (overToggle) {
       // Over an actual link (view-toggle/nav link/party-toggle) — native pointer shows.
-      catCursor.style.display   = 'none';
+      catCursor.classList.remove('visible');
       hideGlassCursor();
       if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
       return;
@@ -1056,7 +1058,7 @@ function updateCursor(e) {
     if (!ins) {
       // Frame area (#bl/#br/#nav/#footer empty space) — no native pointer here, so
       // show the circle cursor instead of leaving nothing visible.
-      catCursor.style.display  = 'none';
+      catCursor.classList.remove('visible');
       showGlassDot(e.clientX, e.clientY);
       if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
       return;
@@ -1071,7 +1073,7 @@ function updateCursor(e) {
     catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
-    catCursor.style.display = 'block';
+    catCursor.classList.add('visible');
     cursorDot.style.display  = 'none';
     hideGlassCursor();
     return;
@@ -1141,7 +1143,7 @@ function updateCursor(e) {
     // cursor uniformly — none of them get the native pointer.
     clearTimeout(pillTimer); pillTimer = null;
     clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
-    catCursor.style.display  = 'none';
+    catCursor.classList.remove('visible');
     showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
     return;
@@ -1150,7 +1152,7 @@ function updateCursor(e) {
   if (overUI) {
     clearTimeout(pillTimer); pillTimer = null;
     clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
-    catCursor.style.display   = 'none';
+    catCursor.classList.remove('visible');
     showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
     return;
@@ -1166,7 +1168,7 @@ function updateCursor(e) {
       catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
       catCursor.style.left = e.clientX + 'px';
       catCursor.style.top  = e.clientY + 'px';
-      catCursor.style.display = 'block';
+      catCursor.classList.add('visible');
     } else {
       // Pill already showing — keep it tracking the mouse
       showGlassLabel(e.clientX, e.clientY, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
@@ -1181,7 +1183,7 @@ function updateCursor(e) {
         const mx = lastMouse ? lastMouse.clientX : e.clientX;
         const my = lastMouse ? lastMouse.clientY : e.clientY;
         showGlassLabel(mx, my, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
-        catCursor.style.display  = 'none';
+        catCursor.classList.remove('visible');
       }, delay);
     }
     hoverDir = null;
@@ -1198,7 +1200,7 @@ function updateCursor(e) {
     catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
-    catCursor.style.display = 'block';
+    catCursor.classList.add('visible');
     hoverDir = null;
     return;
   }
@@ -1227,7 +1229,7 @@ function updateCursor(e) {
   }
   catCursor.style.left    = e.clientX + 'px';
   catCursor.style.top     = e.clientY + 'px';
-  catCursor.style.display = 'block';
+  catCursor.classList.add('visible');
 }
 
 document.addEventListener('mousemove', e => {
@@ -1273,7 +1275,7 @@ document.addEventListener('mouseleave', () => {
   clearTimeout(pillTimer); pillTimer = null;
   clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   hideGlassCursor();
-  catCursor.style.display   = 'none';
+  catCursor.classList.remove('visible');
 });
 
 document.addEventListener('keydown', e => {
