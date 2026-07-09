@@ -149,21 +149,25 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .col-2 { display:flex; flex-direction:column; gap:5px; flex:1 1 0; }
 
 /* ── Glass card ── */
+/* No CSS transition on max-height — openness is a continuous value recalculated
+   every animation frame in JS (see updateCardOpenness()), and a CSS transition on
+   the same property would fight it, desyncing the visual result from the number
+   actually being set. #card-body's opacity/pointer-events are likewise driven
+   continuously by JS, not by a binary .open class rule. */
 #glass-card {
   position:absolute;
   background:rgba(255,255,255,0.62);
   backdrop-filter:blur(24px) saturate(160%);
   -webkit-backdrop-filter:blur(24px) saturate(160%);
   border:0.5px solid rgba(255,255,255,0.7);
+  border-radius:20px; /* placeholder — tune live */
   overflow:hidden;
   z-index:200;
   cursor:pointer;
   max-height:63px;
-  transition:max-height 0.55s cubic-bezier(0.77,0,0.175,1);
 }
 #glass-card.open { cursor:default; }
 #glass-card.open #card-header { cursor:pointer; }
-#glass-card:not(.open) #card-body { opacity: 0; pointer-events: none; }
 
 #card-scroll {
   overflow-y:auto;
@@ -570,9 +574,9 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
         <div class="card-section" id="card-last-section" style="margin-bottom:0;">
           <div class="card-section-head" onclick="toggleSection(this)">
             <span>You Might Also Like:</span>
-            <span class="rot-x">&#215;</span>
+            <span class="rot-x closed">&#215;</span>
           </div>
-          <div class="s-body">
+          <div class="s-body collapsed">
             <div class="s-body-pad">
             <div class="card-also-img img-slot loaded" id="card-also-img"
                  style="width:200px;height:239px;background-image:url('./images/product-hero.jpg');background-size:cover;background-position:center;cursor:pointer;"
@@ -674,11 +678,8 @@ function layout() {
   card.style.top   = '20px';
   card.style.right = '20px';
   card.style.width = cardW + 'px';
-  if (isOpen) {
-    card.style.maxHeight = openMaxH + 'px';
-  } else {
-    card.style.maxHeight = px(D.card.hClosed);
-  }
+  // card's own max-height is driven continuously by updateCardOpenness() in tick(),
+  // not set here.
   document.getElementById('card-scroll').style.maxHeight = openMaxH + 'px';
 
   const innerPad = Math.round(25 * u);
@@ -728,6 +729,7 @@ clip.addEventListener('wheel', e => {
   } else {
     swipeBackAcc = 0;
     targetY = clampScroll(targetY + e.deltaY * 1.2);
+    manualOverride = null; // any real scroll input hands control back to the scroll position
   }
 }, { passive: false });
 
@@ -735,6 +737,7 @@ document.addEventListener('wheel', e => {
   e.preventDefault();
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) return; // handled by clip
   targetY = clampScroll(targetY + e.deltaY * 1.2);
+  manualOverride = null;
 }, { passive: false });
 
 let touchY0 = 0;
@@ -743,11 +746,12 @@ clip.addEventListener('touchmove', e => {
   const dy = touchY0 - e.touches[0].clientY;
   touchY0 = e.touches[0].clientY;
   targetY = clampScroll(targetY + dy);
+  manualOverride = null;
 }, { passive: true });
 
 document.addEventListener('keydown', e => {
   const map = { ArrowDown:80, ArrowUp:-80, PageDown:500, PageUp:-500 };
-  if (map[e.key] !== undefined) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); }
+  if (map[e.key] !== undefined) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); manualOverride = null; }
 });
 
 // ── Lazy load ──
@@ -772,6 +776,7 @@ function tick() {
   page.style.transform = `translateY(${-currentY}px)`;
   if (scrollBlur) scrollBlur.style.opacity = Math.min(Math.abs(diff) * 0.012, 0.85).toFixed(3);
   checkLazy();
+  updateCardOpenness();
   requestAnimationFrame(tick);
 }
 
@@ -780,20 +785,51 @@ function tick() {
 // ════════════════════════════════════════════════════════
 const card       = document.getElementById('glass-card');
 const cardScroll = document.getElementById('card-scroll');
+const cardBody   = document.getElementById('card-body');
 const toggle     = document.getElementById('card-toggle');
-let isOpen = false;
 let openMaxH = 800;
 
-function toggleCard() {
-  isOpen = !isOpen;
-  card.classList.toggle('open', isOpen);
-  toggle.classList.toggle('closed', !isOpen);
-  if (isOpen) {
-    card.style.maxHeight = openMaxH + 'px';
+// ── Scroll-scrubbed openness ──
+// One continuous value (0 = closed, 1 = open), recalculated every frame — not a
+// triggered "open"/"closed" toggle. Scroll-driven case is set directly (no easing
+// on top — currentY is already smoothly lerped by the page's own scroll animation,
+// so a second lerp here would just add lag and make the card chase the scroll
+// instead of tracking it). A click pins it to 0 or 1 and eases toward that target;
+// any subsequent scroll input clears the pin and hands control back to scroll.
+let openness = 1;
+let manualOverride = null; // null = follow scroll; 0 or 1 = pinned by a click
+const EASE = 0.14; // placeholder — tune live, only used for the manual-click case
+
+function scrollDrivenOpenness() {
+  const block = document.getElementById('m-hero');
+  const heroTop = block.offsetTop;
+  const heroBottom = heroTop + block.offsetHeight;
+  const progress = Math.min(1, Math.max(0, (currentY - heroTop) / (heroBottom - heroTop)));
+  return 1 - progress;
+}
+
+function applyOpenness(v) {
+  const isOpenNow = v > 0.5;
+  card.classList.toggle('open', isOpenNow);
+  toggle.classList.toggle('closed', !isOpenNow);
+  card.style.maxHeight = (D.card.hClosed + v * (openMaxH - D.card.hClosed)) + 'px';
+  cardBody.style.opacity = String(v);
+  cardBody.style.pointerEvents = v > 0.05 ? 'auto' : 'none';
+}
+
+function updateCardOpenness() {
+  if (manualOverride === null) {
+    openness = scrollDrivenOpenness();
   } else {
-    card.style.maxHeight = px(D.card.hClosed);
-    cardScroll.scrollTop = 0;
+    openness += (manualOverride - openness) * EASE;
+    if (Math.abs(manualOverride - openness) < 0.002) openness = manualOverride;
   }
+  applyOpenness(openness);
+}
+
+// ── Main card open/close (click pins; any scroll clears the pin) ──
+function toggleCard() {
+  manualOverride = openness > 0.5 ? 0 : 1;
 }
 
 function toggleSection(head) {
@@ -805,12 +841,12 @@ function toggleSection(head) {
 }
 
 card.addEventListener('click', () => {
-  if (!isOpen) toggleCard();
+  if (openness <= 0.5) toggleCard();
 });
 
 const cardHeader = document.getElementById('card-header');
 cardHeader.addEventListener('click', e => {
-  if (isOpen) { e.stopPropagation(); toggleCard(); }
+  if (openness > 0.5) { e.stopPropagation(); toggleCard(); }
 });
 
 toggle.addEventListener('click', e => {
