@@ -234,6 +234,7 @@ body, body * { cursor: none !important; }
   user-select: none; -webkit-user-select: none;
   transition: transform 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
 }
+#cat-cursor.arrow-mode { font-size: 26px; } /* placeholder — arrow glyph reads bigger than +/x at equal font-size, tune live */
 
 /* ── Gallery | Catalogue tab toggle ── */
 
@@ -564,6 +565,19 @@ let catHoverCard = null;
 let pillTimer = null;
 let justZoomedIn = false; // true right after entering the zoomed view; makes the first pill take longer to appear
 const ZOOM_IN_PILL_DELAY_MS = 350; // placeholder — tune live
+
+// ── Rotating arrow glyph ──
+// One glyph rotated via transform for all 8 directions, instead of swapping
+// between different arrow characters — a browser can animate a rotation
+// smoothly but can't interpolate between two different glyph shapes.
+const ARROW_GLYPH = '↑';
+const ARROW_ANGLES = { up:0, 'up-right':45, right:90, 'down-right':135, down:180, 'down-left':225, left:270, 'up-left':315 };
+let catCursorRotation = 45; // continuous degrees (not wrapped) — starts matching the default × (45deg)
+function shortestRotationTo(targetMod360, currentContinuous) {
+  const currentMod = ((currentContinuous % 360) + 360) % 360;
+  const delta = ((targetMod360 - currentMod + 540) % 360) - 180;
+  return currentContinuous + delta;
+}
 const PILL_DELAY_MS = 200;
 
 function measure() {
@@ -728,6 +742,7 @@ function zoomToGallery(index) {
   // But DO skip showing it over excluded global UI (view-toggle/nav/footer) — those
   // keep the native pointer, and stacking our glyph on top looks like a double cursor.
   catCursor.textContent = '+';
+  catCursor.classList.remove('arrow-mode');
   catCursor.style.transform = 'translate(-50%,-50%) rotate(45deg)';
   if (lastMouse) {
     const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
@@ -763,6 +778,7 @@ function zoomToCatalogue() {
   // check as zoomToGallery() — don't stack our glyph over the native pointer.
   cursorWrap.style.display = 'none';
   catCursor.textContent = '+';
+  catCursor.classList.remove('arrow-mode');
   catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
   if (lastMouse) {
     const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
@@ -988,6 +1004,7 @@ function updateCursor(e) {
       if (catHoverCard) catHoverCard.classList.add('hovered');
     }
     catCursor.textContent = '+';
+    catCursor.classList.remove('arrow-mode');
     catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
@@ -1090,6 +1107,7 @@ function updateCursor(e) {
     // Show × immediately while pill is pending
     if (cursorWrap.style.display !== 'block') {
       catCursor.textContent = '+';
+      catCursor.classList.remove('arrow-mode');
       catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
       catCursor.style.left = e.clientX + 'px';
       catCursor.style.top  = e.clientY + 'px';
@@ -1116,6 +1134,7 @@ function updateCursor(e) {
     clearTimeout(pillTimer); pillTimer = null;
     cursorWrap.style.display = 'none';
     catCursor.textContent = '+';
+    catCursor.classList.remove('arrow-mode');
     catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
@@ -1128,9 +1147,16 @@ function updateCursor(e) {
   clearTimeout(pillTimer); pillTimer = null;
   cursorWrap.style.display = 'none';
   hoverDir = arrowDir;
-  const ARROW_CHARS = { left:'←', right:'→', up:'↑', down:'↓', 'up-left':'↖', 'up-right':'↗', 'down-right':'↘', 'down-left':'↙' };
-  catCursor.textContent = arrowDir ? ARROW_CHARS[arrowDir] : '+';
-  catCursor.style.transform = arrowDir ? 'translate(-50%, -50%)' : 'translate(-50%, -50%) rotate(45deg)';
+  if (arrowDir) {
+    catCursorRotation = shortestRotationTo(ARROW_ANGLES[arrowDir], catCursorRotation);
+    catCursor.textContent = ARROW_GLYPH;
+    catCursor.classList.add('arrow-mode');
+    catCursor.style.transform = `translate(-50%, -50%) rotate(${catCursorRotation}deg)`;
+  } else {
+    catCursor.textContent = '+';
+    catCursor.classList.remove('arrow-mode');
+    catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
+  }
   catCursor.style.left    = e.clientX + 'px';
   catCursor.style.top     = e.clientY + 'px';
   catCursor.style.display = 'block';
