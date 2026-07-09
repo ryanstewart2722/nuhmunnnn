@@ -217,11 +217,11 @@ body, body * { cursor: none !important; }
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.75);
   opacity: 0; transform: translate(-50%,-50%) scale(0.4);
   user-select: none; -webkit-user-select: none;
-  transition: width 0.26s cubic-bezier(0.4,0,0.2,1),
-              height 0.26s cubic-bezier(0.4,0,0.2,1),
-              padding 0.26s cubic-bezier(0.4,0,0.2,1),
-              opacity 0.18s ease,
-              transform 0.26s cubic-bezier(0.4,0,0.2,1);
+  transition: width 0.2s cubic-bezier(0.4,0,0.2,1),
+              height 0.2s cubic-bezier(0.4,0,0.2,1),
+              padding 0.2s cubic-bezier(0.4,0,0.2,1),
+              opacity 0.14s ease,
+              transform 0.2s cubic-bezier(0.4,0,0.2,1);
 }
 #glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
 #glass-cursor .gc-label {
@@ -627,7 +627,7 @@ let catScrollY = 0;
 let catHoverCard = null;
 let pillTimer = null;
 let justZoomedIn = false; // true right after entering the zoomed view; makes the first pill take longer to appear
-const ZOOM_IN_PILL_DELAY_MS = 350; // placeholder — tune live
+const ZOOM_IN_PILL_DELAY_MS = 180; // placeholder — tune live
 
 // The pixel-alpha hit-test genuinely flips true/false within a couple of screen
 // px right at the object's silhouette edge — expected for a per-pixel test, but
@@ -636,7 +636,7 @@ const ZOOM_IN_PILL_DELAY_MS = 350; // placeholder — tune live
 // visible flicker. This grace timer holds the pill through brief blips instead
 // of unwinding on every momentary "off object" reading.
 let pillLeaveTimer = null;
-const PILL_LEAVE_GRACE_MS = 60; // just enough to swallow one boundary-jitter frame, not enough to feel laggy
+const PILL_LEAVE_GRACE_MS = 40; // just enough to swallow one boundary-jitter frame, not enough to feel laggy
 
 // ── Rotating arrow glyph ──
 // One glyph rotated via transform for all 8 directions, instead of swapping
@@ -650,7 +650,7 @@ function shortestRotationTo(targetMod360, currentContinuous) {
   const delta = ((targetMod360 - currentMod + 540) % 360) - 180;
   return currentContinuous + delta;
 }
-const PILL_DELAY_MS = 200;
+const PILL_DELAY_MS = 100;
 
 function measure() {
   VW = clip.clientWidth;
