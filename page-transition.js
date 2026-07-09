@@ -26,6 +26,17 @@
     setTimeout(function () { window.location.href = url; }, DURATION_MS);
   };
 
+  // Browser back/forward often restores the page from bfcache instead of re-running
+  // this script — which means it comes back frozen in whatever state it was in the
+  // instant it navigated away (i.e. still blurred/hidden from goTo() above, since a
+  // fresh load never happens to trigger the fade-in rAFs). event.persisted is true
+  // exactly on that restore, so force the visible state back on then.
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) {
+      document.body.classList.remove('page-transitioning');
+    }
+  });
+
   // Generically intercept plain <a href="something.html"> clicks so every page's nav
   // links get the transition without editing each tag by hand. Pages with their own
   // custom click handling (e.g. products.html's cursor-driven clicks) already call
