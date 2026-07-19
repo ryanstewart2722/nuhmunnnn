@@ -116,16 +116,23 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   z-index: 3;
 }
 
-/* ── Custom cursor ── */
+/* ── Custom cursor — glass "Click to Enter →" pill, same spec as the site's pill toggles ── */
 #cursor {
   position: fixed;
   pointer-events: none;
-  z-index: 190;
+  z-index: 960; /* above nav/footer (200) and grey strips (950) — pill is always visible */
+  height: 23px;
+  display: flex; align-items: center;
+  padding: 0 11px;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  border-radius: 100px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   font-family: 'ABCDiatype', Arial, sans-serif;
   font-size: 12px;
   line-height: 1;
-  color: #ffffff;
-  mix-blend-mode: exclusion;
+  color: #000;
   white-space: nowrap;
   user-select: none;
   -webkit-user-select: none;
@@ -216,7 +223,10 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   layerA.style.transition = '';
 }));
 
-cursorEl.textContent = SECTIONS[DEFAULT_ZONE].label;
+// The cursor pill never changes — the image caption lives in the status bar
+cursorEl.textContent = 'Click to Enter →';
+const statusBarEl = document.getElementById('status-bar');
+statusBarEl.textContent = SECTIONS[DEFAULT_ZONE].label;
 
 function crossfadeTo(idx) {
   if (idx === currentZone) return;
@@ -231,7 +241,7 @@ function crossfadeTo(idx) {
   activeLayer   = inactiveLayer;
   inactiveLayer = tmp;
 
-  cursorEl.textContent = SECTIONS[idx].label;
+  statusBarEl.textContent = SECTIONS[idx].label;
 }
 
 function zoneAt(cx, cy) {
@@ -245,27 +255,18 @@ clip.addEventListener('click', () => {
   goTo('products.html');
 });
 
-const glassCursorEl = document.getElementById('glass-cursor');
+// The "Click to Enter →" pill follows the mouse everywhere on this page
 document.addEventListener('mousemove', (e) => {
-  glassCursorEl.style.left = e.clientX + 'px';
-  glassCursorEl.style.top  = e.clientY + 'px';
+  cursorEl.style.left = e.clientX + 'px';
+  cursorEl.style.top  = e.clientY + 'px';
+  cursorEl.classList.add('visible');
 
   const r      = clip.getBoundingClientRect();
   const inClip = e.clientX >= r.left && e.clientX <= r.right &&
                   e.clientY >= r.top  && e.clientY <= r.bottom;
-
-  if (inClip) {
-    cursorEl.style.left = e.clientX + 'px';
-    cursorEl.style.top  = e.clientY + 'px';
-    cursorEl.classList.add('visible');
-    glassCursorEl.classList.remove('visible');
-    crossfadeTo(zoneAt(e.clientX, e.clientY));
-  } else {
-    cursorEl.classList.remove('visible');
-    glassCursorEl.classList.add('visible');
-  }
+  if (inClip) crossfadeTo(zoneAt(e.clientX, e.clientY));
 });
-document.addEventListener('mouseleave', () => { glassCursorEl.classList.remove('visible'); cursorEl.classList.remove('visible'); });
+document.addEventListener('mouseleave', () => { cursorEl.classList.remove('visible'); });
 
 // ── Party mode (auto-dismisses after 3s on home) ──
 (function() {
@@ -306,7 +307,9 @@ window.STATUS_HINTS = [
   { selector: '#party-toggle', label: 'Party Mode', animate: true }
 ];
 </script>
-<script src="./status.js"></script>
+<!-- status.js intentionally not loaded here: the home page's status bar always
+     shows the hovered image's caption (set directly in crossfadeTo above),
+     and status.js would overwrite it with coordinates/link hints on mousemove. -->
 <script src="./page-transition.js"></script>
 </body>
 </html>
