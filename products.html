@@ -252,27 +252,49 @@ body, body * { cursor: none !important; }
 /* ── View toggle (fixed top-left, aligned to grid margin) ── */
 #view-toggle {
   position: fixed;
-  left: calc(15px + 1.7vw); top: 50px;
-  display: flex; align-items: center; gap: 7px;
+  /* 20px in from the white area's edges — same margin as the project pages'
+     glass card (white area starts 15px from left, 28px from top) */
+  left: 35px; top: 48px;
+  display: flex; align-items: center; gap: 0;
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   border-radius: 100px;
-  padding: 4px 10px;
+  padding: 4px 5px;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
   z-index: 500;
   cursor: pointer;
   user-select: none; -webkit-user-select: none;
 }
+#vt-slider {
+  position: absolute;
+  top: 4px; bottom: 4px; left: 0;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  border-radius: 100px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: transform 0.3s, width 0.3s;
+  pointer-events: none;
+  z-index: 0;
+}
 .vt-label {
   font-family: 'ABCDiatype', Arial, sans-serif;
-  font-size: 12px; color: rgba(0,0,0,0.45);
+  font-size: 12px; line-height: 1; color: rgba(0,0,0,0.45);
   cursor: pointer;
   transition: color 0.15s ease;
   white-space: nowrap;
+  position: relative;
+  z-index: 1;
+  height: 23px;
+  display: flex; align-items: center;
+  padding: 0 11px;
 }
 .vt-label.active { color: #000; }
-.vt-label:hover  { opacity: 0.7; }
+.vt-label:hover  { color: #000; }
+#view-toggle:hover .vt-label         { color: rgba(0,0,0,0.45); }
+#view-toggle:hover .vt-label:hover   { color: #000; }
 
 /* ── Project view overlay ── */
 #pv-overlay {
@@ -427,6 +449,7 @@ body, body * { cursor: none !important; }
 </div>
 <div id="mobile-layout"></div>
 <div id="view-toggle">
+  <span id="vt-slider"></span>
   <span class="vt-label"        id="vt-project">Project</span>
   <span class="vt-label active" id="vt-product">Object</span>
 </div>
@@ -887,6 +910,22 @@ function refreshCursorAfterTransition() {
 
 // ── View mode (Product / Project overlay) ─────────────────────
 let pvMode = false;
+let sliderReady = false;
+let objectFadeTimer = null;
+
+function positionSlider(animated, targetEl) {
+  const slider = document.getElementById('vt-slider');
+  const toggle = document.getElementById('view-toggle');
+  const el = targetEl || (toggle && toggle.querySelector('.vt-label.active'));
+  if (!slider || !el) return;
+  const pad = 0;
+  const toggleRect = toggle.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  if (!animated) slider.style.transition = 'none';
+  slider.style.width     = (elRect.width + pad * 2) + 'px';
+  slider.style.transform = 'translateX(' + (elRect.left - toggleRect.left - pad) + 'px)';
+  if (!animated) { slider.offsetHeight; slider.style.transition = ''; }
+}
 
 function buildProjectView() {
   const grid = document.getElementById('pv-grid');
@@ -953,6 +992,7 @@ function setPvMode(on) {
   }
   document.getElementById('vt-product').classList.toggle('active', !on);
   document.getElementById('vt-project').classList.toggle('active',  on);
+  positionSlider(sliderReady);
   clearTimeout(pillTimer); pillTimer = null;
   clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
   hideGlassCursor();
@@ -960,8 +1000,36 @@ function setPvMode(on) {
   catCursor.classList.remove('visible');
   if (!on) {
     zoomToCatalogue();
+    // No visible glide when arriving from Project view: snap the canvas into
+    // its catalogue position instantly, then fade each card in on its own
+    // random delay (mirrors the Project view's staggered fade-in).
+    applyPos(false);
+    clearTimeout(objectFadeTimer);
+    const cards = canvas.querySelectorAll('.card');
+    cards.forEach(function(card) {
+      card.style.transition = 'none';
+      card.style.opacity = '0';
+    });
+    requestAnimationFrame(function() {
+      cards.forEach(function(card) {
+        const delay = Math.random() * 600;
+        card.style.transition = 'opacity 0.4s ease ' + delay + 'ms';
+        card.style.opacity = '1';
+      });
+      // Once the longest fade has finished, drop the inline styles so later
+      // canvas interactions aren't fighting leftover per-card transitions.
+      objectFadeTimer = setTimeout(function() {
+        cards.forEach(function(c) { c.style.transition = ''; c.style.opacity = ''; });
+      }, 1100);
+    });
   }
   if (on) {
+    // Entering Project view mid-fade: stop the Object fade and clear any
+    // inline card styles it may have left behind.
+    clearTimeout(objectFadeTimer);
+    canvas.querySelectorAll('.card').forEach(function(c) {
+      c.style.transition = ''; c.style.opacity = '';
+    });
     setScrollBlurVisible(true);
     const slots = document.querySelectorAll('.pv-slot');
     slots.forEach(function(slot) {
@@ -1406,14 +1474,23 @@ function init() {
     layoutPv();
   }
 }
-window.addEventListener('resize', init);
+window.addEventListener('resize', () => { init(); positionSlider(false); });
 init();
 setPvMode(true);
+sliderReady = true;
 preloadAlphaMasks();
 
 // ── View toggle listeners ──
-document.getElementById('vt-product').addEventListener('click', () => setPvMode(false));
-document.getElementById('vt-project').addEventListener('click', () => setPvMode(true));
+const _vtProject = document.getElementById('vt-project');
+const _vtProduct = document.getElementById('vt-product');
+const _viewToggle = document.getElementById('view-toggle');
+
+_vtProduct.addEventListener('click', () => setPvMode(false));
+_vtProject.addEventListener('click', () => setPvMode(true));
+
+_vtProject.addEventListener('mouseenter', () => positionSlider(true, _vtProject));
+_vtProduct.addEventListener('mouseenter', () => positionSlider(true, _vtProduct));
+_viewToggle.addEventListener('mouseleave', () => positionSlider(true));
 
 // ── Gallery | Catalogue toggle ──
 
