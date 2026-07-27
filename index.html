@@ -220,6 +220,7 @@ const FS = `
   uniform sampler2D uTexB;
   uniform float uProgress;
   uniform vec3 uInk;
+  uniform float uFlash; // 1 = full ink-threshold flash, 0 = plain dissolve
   varying vec2 vUv;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -236,8 +237,9 @@ const FS = `
     float p = uProgress;
     float half01 = p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0;
 
-    // Images crossfade through the flash window — switch hidden by threshold
-    float imgMix = smoothstep(0.38, 0.62, p);
+    // Flash mode swaps the images fast in the middle (hidden under the ink);
+    // dissolve mode spreads the crossfade across the whole transition instead.
+    float imgMix = mix(smoothstep(0.0, 1.0, p), smoothstep(0.38, 0.62, p), uFlash);
     vec3 baseColor = mix(colA.rgb, colB.rgb, imgMix);
     float lum = mix(lumA, lumB, imgMix);
 
@@ -248,8 +250,9 @@ const FS = `
     // Ink-on-paper: dark areas print in the incoming image's ink, light stays paper
     vec3 threshed = mix(uInk, vec3(1.0), binary);
 
-    // Flash — ramps in, holds through middle, ramps out
-    float strength = smoothstep(0.0, 0.12, half01) * (1.0 - smoothstep(0.65, 0.9, half01));
+    // Flash — ramps in, holds through middle, ramps out. uFlash scales it to
+    // zero on fast cursor sweeps, leaving just the dissolve.
+    float strength = smoothstep(0.0, 0.12, half01) * (1.0 - smoothstep(0.65, 0.9, half01)) * uFlash;
     vec3 result = mix(baseColor, threshed, strength);
     gl_FragColor = vec4(clamp(result, 0.0, 1.0), 1.0);
   }
@@ -285,9 +288,11 @@ const uTexALoc     = gl.getUniformLocation(prog, 'uTexA');
 const uTexBLoc     = gl.getUniformLocation(prog, 'uTexB');
 const uProgressLoc = gl.getUniformLocation(prog, 'uProgress');
 const uInkLoc      = gl.getUniformLocation(prog, 'uInk');
+const uFlashLoc    = gl.getUniformLocation(prog, 'uFlash');
 gl.uniform1i(uTexALoc, 0);
 gl.uniform1i(uTexBLoc, 1);
 gl.uniform3f(uInkLoc, 0, 0, 0);
+gl.uniform1f(uFlashLoc, 1);
 
 // ── Dominant "ink" color sampling ─────────────────────────────
 // Downscale the image, bin the colorful pixels by hue (weighted by how
@@ -401,7 +406,49 @@ let currentZone   = DEFAULT_ZONE;
 let progress      = 1.0;
 let animStart     = null;
 let isAnimating   = false;
-const DURATION    = 150; // ms
+// The ink flash only fires when the cursor is moseying, so it can afford to be
+// slow; the dissolve fires mid-flick and needs to keep up with the cursor.
+const FLASH_MS    = 320;
+const DISSOLVE_MS = 150;
+let duration      = FLASH_MS; // set per-transition from the cursor speed
+// A flash always plays to completion — a zone change mid-flash waits its turn
+// instead of cutting the current one short (which read as a strobe on fast
+// sweeps). Only the most recent zone is held: after the current flash lands we
+// go straight to wherever the cursor actually is, not through every zone it
+// crossed on the way.
+let pendingIdx   = null;
+let pendingFlash = 1; // flash amount sampled when that pending zone was entered
+let shownIdx     = DEFAULT_ZONE; // the image on screen (or being transitioned to)
+
+// ── Cursor speed → flash vs dissolve ──
+// Flicking across the page shouldn't machine-gun the ink flash: past FAST_PXMS
+// the transition is a plain dissolve, below SLOW_PXMS it's the full threshold
+// effect, and it blends between the two in the middle.
+const SLOW_PXMS = 0.9;
+const FAST_PXMS = 2.4;
+let cursorSpeed = 0;          // px per ms, smoothed
+let lastMoveT = 0, lastMoveX = 0, lastMoveY = 0;
+
+function trackCursorSpeed(e) {
+  const now = performance.now();
+  if (lastMoveT) {
+    const dt = now - lastMoveT;
+    if (dt > 0) {
+      const dx = e.clientX - lastMoveX, dy = e.clientY - lastMoveY;
+      const inst = Math.sqrt(dx*dx + dy*dy) / dt;
+      // Snap up instantly so a flick registers on its very next sample, but
+      // ease back down so one slow frame mid-sweep doesn't re-arm the flash
+      cursorSpeed = inst > cursorSpeed ? inst : cursorSpeed * 0.6 + inst * 0.4;
+    }
+  }
+  lastMoveT = now; lastMoveX = e.clientX; lastMoveY = e.clientY;
+}
+
+// 1 when moseying, 0 when flicking
+function flashAmount() {
+  const t = (cursorSpeed - SLOW_PXMS) / (FAST_PXMS - SLOW_PXMS);
+  return 1 - Math.min(1, Math.max(0, t));
+}
 
 // ── Render ──
 function render() {
@@ -414,12 +461,21 @@ function render() {
 
 // ── RAF loop ──
 function loop(ts) {
+  // mousemove stops firing the instant the cursor stops, so bleed the speed
+  // off here — otherwise a flick leaves it stuck "fast" forever
+  if (ts - lastMoveT > 70) cursorSpeed *= 0.82;
   if (isAnimating) {
-    progress = Math.min((ts - animStart) / DURATION, 1.0);
+    progress = Math.min((ts - animStart) / duration, 1.0);
     if (progress >= 1.0) {
       progress = 1.0;
       isAnimating = false;
       texA = texB;
+      // Flash finished — now catch up to wherever the cursor ended up
+      if (pendingIdx !== null) {
+        const next = pendingIdx, nextFlash = pendingFlash;
+        pendingIdx = null;
+        if (next !== shownIdx) startTransition(next, nextFlash);
+      }
     }
   }
   render();
@@ -428,12 +484,24 @@ function loop(ts) {
 requestAnimationFrame(loop);
 
 // ── Start a transition ──
-function doTransition(newTex, ink) {
-  if (newTex === texA && !isAnimating) return;
-  if (isAnimating) texA = texB; // snap interrupted transition
-  texB = newTex;
-  if (ink) gl.uniform3f(uInkLoc, ink[0], ink[1], ink[2]);
-  if (!texA) { texA = newTex; return; }
+// `f` is the flash amount sampled when the cursor ENTERED this zone — not when
+// the transition starts. A queued transition can begin long after the flick
+// that caused it, by which point the speed reading has already decayed.
+function startTransition(idx, f) {
+  const s   = SECTIONS[idx];
+  const tex = texCache[s.file];
+  if (!tex) return;
+  texB = tex;
+  if (s.ink) gl.uniform3f(uInkLoc, s.ink[0], s.ink[1], s.ink[2]);
+  // Locked in at the start so a transition never morphs between dissolve and
+  // flash halfway through — the timing rides along with it
+  gl.uniform1f(uFlashLoc, f);
+  duration = DISSOLVE_MS + (FLASH_MS - DISSOLVE_MS) * f;
+  // Caption tracks the image actually being shown, not the cursor's zone —
+  // otherwise it runs ahead of a queued flash and names the wrong product
+  statusBarEl.textContent = s.label;
+  shownIdx = idx;
+  if (!texA) { texA = tex; return; }
   animStart   = performance.now();
   progress    = 0.0;
   isAnimating = true;
@@ -442,9 +510,14 @@ function doTransition(newTex, ink) {
 function crossfadeTo(idx) {
   if (idx === currentZone) return;
   currentZone = idx;
-  statusBarEl.textContent = SECTIONS[idx].label;
-  const tex = texCache[SECTIONS[idx].file];
-  if (tex) doTransition(tex, SECTIONS[idx].ink);
+  const f = flashAmount(); // how fast the cursor was moving crossing INTO this zone
+  if (isAnimating) {
+    if (idx === shownIdx) { pendingIdx = null; }
+    else { pendingIdx = idx; pendingFlash = f; }
+    return;
+  }
+  if (idx === shownIdx) return;
+  startTransition(idx, f);
 }
 
 function zoneAt(cx, cy) {
@@ -460,6 +533,7 @@ clip.addEventListener('click', () => {
 
 // The "Click to Enter →" pill follows the mouse everywhere on this page
 document.addEventListener('mousemove', (e) => {
+  trackCursorSpeed(e); // must run before crossfadeTo — it picks flash vs dissolve
   cursorEl.style.left = e.clientX + 'px';
   cursorEl.style.top  = e.clientY + 'px';
   cursorEl.classList.add('visible');
