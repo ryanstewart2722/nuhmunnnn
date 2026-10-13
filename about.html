@@ -11,7 +11,6 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-:root { --edge: 20px; }
 @font-face {
   font-family: 'ABCDiatype';
   src: url('./fonts/ABCDiatype-Regular.otf') format('opentype');
@@ -24,12 +23,16 @@
 }
 html { width: 100%; height: 100%; background: #D9D9D9; overflow: hidden; }
 body {
-  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  position: absolute; inset: 0;
   background: #D9D9D9; overflow: hidden;
   font-family: 'ABCDiatype', Arial, sans-serif;
+  color: #1a1a1a;
   cursor: none;
+  transition: background-color 0.8s ease;
 }
 body * { cursor: none !important; }
+button { font-family: inherit; background: none; color: inherit; }
+
 #glass-cursor {
   position: fixed; pointer-events: none; z-index: 9990;
   width: 12px; height: 12px; border-radius: 50%;
@@ -47,28 +50,24 @@ body * { cursor: none !important; }
 #nav {
   position: fixed; top: 0; left: 0; right: 0; height: 28px;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 0 15px; background: #D9D9D9; z-index: 200; cursor: auto;
+  padding: 0 15px; background: #D9D9D9; z-index: 200;
   transition: background-color 1.2s ease;
 }
-#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; }
+#nav a { font-size: 12px; color: #1a1a1a; text-decoration: none; }
 #nav a:hover { opacity: 0.5; }
-#nav span.nav-cur { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; }
-#nav-center {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 14px; color: #1a1a1a;
-}
+#nav span.nav-cur { font-size: 12px; color: #1a1a1a; }
+#nav-center { position: absolute; left: 50%; transform: translateX(-50%); font-size: 14px; color: #1a1a1a; }
 @keyframes hue-cycle { 0% { color: hsl(0,42%,67%); } 44% { color: hsl(158,42%,67%); } 55% { color: hsl(222,42%,67%); } 100% { color: hsl(360,42%,67%); } }
 #nav-center:hover { animation: hue-cycle 1.5s linear infinite; opacity: 1 !important; }
-body { transition: background-color 0.8s ease; }
-#party-toggle { background: none; border: none; padding: 0; cursor: pointer; color: #1a1a1a; opacity: 0.45; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); line-height: 0; }
+#party-toggle { background: none; padding: 0; color: #1a1a1a; opacity: 0.45; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); line-height: 0; }
 #party-toggle:hover { animation: hue-cycle 1.5s linear infinite; opacity: 1; }
 body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1; }
 
 #footer {
   position: fixed; bottom: 0; left: 0; right: 0; height: 28px;
   display: flex; align-items: center; justify-content: flex-start; padding-left: 20px;
-  background: #D9D9D9; z-index: 200; cursor: auto;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a;
+  background: #D9D9D9; z-index: 200;
+  font-size: 12px; color: #1a1a1a;
   transition: background-color 1.2s ease;
 }
 #status-copy { opacity: 0.45; }
@@ -79,261 +78,211 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   position: absolute; top: 28px; bottom: 28px; left: 15px; right: 15px;
   overflow: hidden; background: #fff;
   user-select: none; -webkit-user-select: none;
+  transition: background-color 0.8s ease;
 }
+#load-overlay { position: absolute; inset: 0; z-index: 400; pointer-events: none; transition: opacity 0.65s ease; }
 
-/* ── Load-in overlay ── */
-#load-overlay {
-  position: absolute; inset: 0; z-index: 400;
-  pointer-events: none;
-  transition: opacity 0.65s ease;
-}
-
-/* ── Background canvas (images) — behind draw canvas ── */
-#bg-canvas { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-
-/* ── Camera video — behind everything ── */
 #bg-video {
   position: absolute; inset: 0; z-index: 0;
-  width: 100%; height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  transform: scaleX(-1);
-  opacity: 0;
-  filter: blur(28px);
+  width: 100%; height: 100%; object-fit: cover;
+  pointer-events: none; transform: scaleX(-1);
+  opacity: 0; filter: blur(28px); display: none;
   transition: opacity 0.5s ease, filter 0.7s ease;
 }
+#draw-canvas { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+#emoji-stage { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+#clip.emoji-mode #emoji-stage { pointer-events: auto; }
 
-/* ── Camera denied message ── */
-#cam-denied {
-  display: none; position: absolute; inset: 0; z-index: 2;
-  align-items: center; justify-content: center;
-  font-family: 'ABCDiatype', Arial, sans-serif;
-  font-size: 12px; color: #fff; mix-blend-mode: exclusion;
-  pointer-events: none;
-  cursor: pointer;
-}
-#cam-denied.visible { display: flex; pointer-events: auto; }
-#cam-wrapper { width: 100%; margin-top: 5px; }
-#cam-placeholder {
-  width: 100%; aspect-ratio: 16/7;
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-  transition: background 1.2s ease;
-}
-#cam-placeholder span { font-size: 12px; color: #fff; mix-blend-mode: exclusion; pointer-events: none; }
-#cam-video { width: 100%; aspect-ratio: 16/7; object-fit: cover; display: none; background: #000; transform: scaleX(-1); }
-
-/* ── Drawing canvas — transparent strokes layer ── */
-#draw-canvas { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-#clip { cursor: none; }
-
-/* ── Emoji mode ── */
-#clip.emoji-mode { cursor: default; }
-#clip.emoji-mode #draw-canvas { opacity: 0; pointer-events: none; }
-#clip.emoji-mode #brush-shortcut { display: none; }
-#clip.emoji-mode #color-bar-wrap { display: none; }
-
-/* ── Mode tabs — top-left ── */
-#mode-tabs {
-  position: absolute; top: 20px; left: 20px;
-  z-index: 300; display: inline-flex; align-items: stretch;
-  border: 1px solid rgb(209, 209, 209);
-  background: rgba(236, 236, 236, 0.60);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  cursor: auto;
+/* ── Pills ── */
+.pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 20px; padding: 0 10px;
+  border-radius: 100px;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  font-size: 12px; line-height: 1; color: rgba(0,0,0,0.45);
+  white-space: nowrap;
   user-select: none; -webkit-user-select: none;
 }
-.mode-tab {
-  font-family: 'ABCDiatype', Arial, sans-serif;
-  font-size: 12px; color: #1a1a1a;
-  padding: 4px 9px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.mode-tab.active {
-  background: rgba(255,255,255,0.72);
-  cursor: default;
-}
-.mode-tab:not(.active) {
-  color: rgba(26,26,26,0.40);
-}
-.mode-tab:not(.active):hover {
-  color: rgba(26,26,26,0.70);
-}
-.mode-tab + .mode-tab {
-  border-left: 1px solid rgb(209,209,209);
-}
-
-/* ── Controls group — 10px below mode tabs ── */
-#controls-wrap {
-  position: absolute; top: 57px; left: 20px;
-  z-index: 300; display: flex; flex-direction: row; gap: 10px;
-  align-items: stretch; cursor: auto;
-}
-
-/* Shared glass frame */
-.glass-frame {
-  display: inline-flex; align-items: stretch;
-  border: 1px solid rgb(209, 209, 209);
-  background: rgba(236, 236, 236, 0.60);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  user-select: none; -webkit-user-select: none;
-}
-
-/* Buttons inside glass frames */
-.glass-frame button {
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a;
-  background: none; cursor: pointer; padding: 4px 9px;
-  transition: opacity 0.2s, color 0.2s;
-  white-space: nowrap;
-  opacity: 0.45;
-}
-.glass-frame button + button { border-left: 1px solid rgb(209,209,209); }
-.glass-frame button:hover { opacity: 1; color: #000; }
-
-/* Brush size shortcut + eyedropper shortcut */
-#brush-shortcut, #eyedropper-shortcut {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 4px 9px;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: rgba(0,0,0,0.45);
-}
-#eyedropper-shortcut.active { color: rgba(0,0,0,0.85); }
-
-/* Background toggle shortcut */
-#bg-shortcut {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 4px 9px;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: rgba(0,0,0,0.45);
-  cursor: pointer;
-}
-#bg-shortcut:hover { color: rgba(0,0,0,0.85); }
-
-.key-cap {
+.pill button {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 22px; height: 14px; flex-shrink: 0;
-  font-size: 9px;
-  background: rgba(236, 236, 236, 0.60);
-  border: 1px solid rgb(209, 209, 209);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  padding: 0; font-size: 12px; line-height: 1;
+  color: rgba(0,0,0,0.45);
+  transition: color 0.15s ease;
 }
+.pill button:hover { color: rgba(0,0,0,0.75); }
+.pill button.active { color: #000; }
+.pill svg { display: block; }
 
-/* ── Color bar — bottom center, glass module ── */
-#color-bar-wrap {
-  position: absolute; bottom: 20px;
-  left: 50%; transform: translateX(-50%);
-  z-index: 300; cursor: auto;
-  display: flex; flex-direction: row; align-items: center; gap: 6px;
-  padding: 17px 19px;
-  background: rgba(0,0,0,0.11);
-  backdrop-filter: blur(50px); -webkit-backdrop-filter: blur(50px);
-  border: 0.5px solid rgba(0,0,0,0.45);
+#prompt {
+  position: absolute; top: 20px; left: 20px; z-index: 5;
+  color: #1a1a1a; pointer-events: none;
+  transition: opacity 0.4s ease, filter 0.4s ease;
 }
-#current-color-swatch {
-  width: 11px; height: 11px; flex-shrink: 0;
-  background: rgb(0,0,0);
-  border: 0.5px solid rgba(0,0,0,0.45);
-}
-#bar-container { position: relative; flex-shrink: 0; }
-#color-bar-canvas {
-  height: 11px; display: block; cursor: crosshair;
-  border: 0.5px solid rgba(0,0,0,0.45);
-}
-#color-bar-cursor {
-  position: absolute;
-  top: -4px;
-  width: 10px; height: 19px;
-  border: 1px solid rgba(0,0,0,0.6);
-  outline: 1px solid rgba(255,255,255,0.5);
-  background: transparent;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-#recent-colors {
-  display: flex; flex-direction: row; gap: 4px; align-items: center; flex-shrink: 0;
-}
-.recent-swatch {
-  width: 11px; height: 11px; flex-shrink: 0; cursor: pointer;
-  transition: opacity 0.2s;
-  border: 0.5px solid rgba(0,0,0,0.45);
-}
-.recent-swatch:hover { outline: 1px solid rgba(0,0,0,0.3); }
+#prompt.hidden { opacity: 0; filter: blur(6px); }
 
-/* ── About card — top-right, scales with viewport ── */
+#toolbar {
+  position: absolute; left: 20px; bottom: 20px; z-index: 300;
+  display: flex; align-items: center; gap: 8px;
+}
+#tool-icons { gap: 11px; }
+#cam-pill { padding: 0 9px; }
+
+/* ── Floating panels (color picker + emoji keyboard) ── */
+.panel {
+  position: absolute; left: 20px; bottom: 54px; z-index: 250;
+  width: 520px; max-width: calc(100% - 40px);
+  background: rgba(0,0,0,0.1);
+  backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%);
+  opacity: 0; transform: translateY(8px); pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
+}
+.panel.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+#color-panel {
+  height: 50px; padding: 0 20px;
+  border: 1px solid rgba(0,0,0,0.28); border-radius: 10px;
+  display: flex; align-items: center; gap: 6px;
+}
+.dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+#current-dot { background: rgb(0,0,0); }
+#bar-wrap { position: relative; flex: 1; height: 11px; margin-right: -1px; }
+#color-bar {
+  position: absolute; inset: 0; border-radius: 100px;
+  background: linear-gradient(to right,
+    hsl(300,100%,50%) 0%, hsl(240,100%,50%) 20%, hsl(180,100%,50%) 40%,
+    hsl(120,100%,50%) 60%, hsl(60,100%,50%) 80%, hsl(0,100%,45%) 100%);
+}
+#bar-cursor { position: absolute; top: 0; bottom: 0; width: 26px; transform: translateX(-50%); pointer-events: none; }
+#bar-cursor::before, #bar-cursor::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 4px;
+  border: 1px solid #1a1a1a;
+}
+#bar-cursor::before { top: -9px; border-bottom: none; }
+#bar-cursor::after { bottom: -9px; border-top: none; }
+#recent-colors { display: flex; gap: 5px; margin-left: 4px; }
+.recent-swatch { transition: transform 0.15s ease; }
+.recent-swatch:hover { transform: scale(1.25); }
+
+#emoji-panel {
+  height: 308px; border-radius: 20px; padding: 20px 20px 0;
+  display: flex; flex-direction: column;
+}
+#emoji-head {
+  border-top: 1px solid #1a1a1a; padding-top: 3px;
+  font-size: 12px; line-height: 13px; flex-shrink: 0;
+}
+#emoji-cats {
+  display: flex; justify-content: center; gap: 7px; flex-wrap: nowrap;
+  font-size: 12px; line-height: 13px; margin-top: 7px; flex-shrink: 0;
+  overflow-x: auto; scrollbar-width: none;
+}
+#emoji-cats::-webkit-scrollbar { display: none; }
+.emoji-cat { color: rgba(0,0,0,0.45); padding: 0; font-size: 12px; line-height: 13px; white-space: nowrap; transition: color 0.15s; }
+.emoji-cat:hover { color: rgba(0,0,0,0.75); }
+.emoji-cat.active { color: #1a1a1a; }
+#emoji-grid-wrap {
+  position: relative; flex: 1; min-height: 0; margin-top: 4px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 48px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 48px), transparent 100%);
+}
+#emoji-grid {
+  height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  display: grid; grid-template-columns: repeat(10, 1fr); grid-auto-rows: 52px;
+  padding: 6px 0 40px;
+}
+#emoji-grid::-webkit-scrollbar { display: none; }
+.emoji-item {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; line-height: 1; border-radius: 8px;
+  transition: background 0.1s, transform 0.12s ease;
+}
+.emoji-item:hover { background: rgba(0,0,0,0.05); transform: scale(1.08); }
+
+/* ── About card ── */
 #about-card {
-  position: absolute;
-  background: rgba(0,0,0,0.10);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  border: 1px solid rgba(0,0,0,0.12);
-  overflow: hidden;
-  z-index: 200;
-  cursor: auto;
-  transform: translateZ(0);
+  position: absolute; top: 20px; right: 20px; z-index: 200;
+  width: 400px; max-width: calc(100% - 40px); max-height: calc(100% - 40px);
+  overflow-y: auto; scrollbar-width: none;
+  padding: 24px 24px 20px;
+  border-radius: 20px;
+  background: rgba(0,0,0,0.1);
+  backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%);
+  font-size: 12px; line-height: 13px;
 }
-
-#card-scroll { overflow-y: auto; scrollbar-width: none; max-height: inherit; }
-#card-scroll::-webkit-scrollbar { display: none; }
-#card-inner { padding: 20px; }
-
-#sec-bio-head {
-  display: flex; align-items: center; justify-content: space-between;
-  cursor: pointer; user-select: none;
-  padding-top: 4px; padding-bottom: 0;
-  border-top: 1px solid #1a1a1a;
-  margin-bottom: 0;
+#about-card::-webkit-scrollbar { display: none; }
+.sec-head {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  border-top: 1px solid #1a1a1a; padding: 3px 0 5px;
+  font-size: 12px; line-height: 13px; text-align: left; color: #1a1a1a;
 }
-#sec-bio-title { font-size: 12px; color: #1a1a1a; }
-
-#card-body {
-  overflow: hidden;
-  max-height: 2000px; opacity: 1;
-  transition: max-height 0.5s cubic-bezier(0.77,0,0.175,1), opacity 0.32s ease;
+.sec-head:hover .sec-tog { opacity: 0.5; }
+.sec-body {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows 0.45s cubic-bezier(0.77,0,0.175,1), opacity 0.3s ease;
 }
-#card-body.collapsed { max-height: 0; opacity: 0; }
+.sec.open .sec-body { grid-template-rows: 1fr; opacity: 1; }
+.sec-inner { overflow: hidden; min-height: 0; }
+.sec-pad { padding: 9px 0 26px; }
+#sec-about .sec-pad { padding-top: 28px; }
+.sec:last-child .sec-pad { padding-bottom: 4px; }
+.bio p { text-indent: 20%; }
+.bio p + p { margin-top: 13px; }
+.rows { display: grid; grid-template-columns: 61.5% 1fr; }
+.rows a { color: inherit; text-decoration: none; transition: opacity 0.2s; }
+.rows a:hover { opacity: 0.45; }
 
-#sec-bio-body { padding-top: 8px; padding-bottom: 0; }
-.a-bio-p {
-  font-size: 12px; color: #1a1a1a;
-  line-height: 1.55; margin-bottom: 1em;
-  text-indent: 32%;
+/* ── Placed emojis ── */
+.placed-emoji {
+  position: absolute; font-size: 64px; line-height: 1;
+  user-select: none; -webkit-user-select: none;
+  transform-origin: center center;
 }
-.a-bio-p:last-child { margin-bottom: 0; }
-
-.a-section { margin-top: 15px; margin-bottom: 0; }
-
-.a-sec-head {
-  display: flex; align-items: center; justify-content: space-between;
-  cursor: pointer; user-select: none;
-  padding-top: 4px; padding-bottom: 0;
-  border-top: 1px solid #1a1a1a;
-  margin-bottom: 8px;
+.placed-emoji.selected::before {
+  content: ''; position: absolute; inset: -6px;
+  border: 1px dashed rgba(26,26,26,0.22); border-radius: 3px; pointer-events: none;
 }
-.a-sec-title { font-size: 12px; color: #1a1a1a; }
-
-.rot-x {
-  display: inline-block; font-size: 12px; line-height: 1;
-  transition: transform 0.38s cubic-bezier(0.77,0,0.175,1);
-  transform: rotate(0deg); cursor: pointer;
+.placed-emoji.selected .emoji-rotate-handle,
+.placed-emoji.selected .emoji-scale-handle { display: block; }
+.emoji-rotate-handle {
+  display: none; position: absolute; left: 50%; top: -44px; transform: translateX(-50%);
+  width: 80px; height: 44px; z-index: 10;
 }
-.rot-x.closed { transform: rotate(45deg); }
-
-.a-sec-body {
-  overflow: hidden; max-height: 600px; opacity: 1;
-  transition: max-height 0.45s cubic-bezier(0.77,0,0.175,1), opacity 0.3s ease;
+.emoji-rotate-handle::after {
+  content: ''; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+  width: 9px; height: 9px; background: #D9D9D9;
+  border: 1px solid rgba(26,26,26,0.35); border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,0.6); pointer-events: none;
 }
-.a-sec-body.collapsed { max-height: 0; opacity: 0; }
+.emoji-scale-handle {
+  display: none; position: absolute; right: -24px; bottom: -24px;
+  width: 48px; height: 48px; z-index: 10;
+}
+.emoji-scale-handle::after {
+  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 9px; height: 9px; background: #D9D9D9;
+  border: 1px solid rgba(26,26,26,0.35); border-radius: 2px;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,0.6); pointer-events: none;
+}
+#emoji-tooltip {
+  position: absolute; pointer-events: none; z-index: 9999;
+  font-size: 11px; color: #fff; mix-blend-mode: difference;
+  padding: 2px 5px; white-space: nowrap; display: none;
+  transform: translate(-50%, -100%);
+}
+#drag-ghost {
+  position: fixed; pointer-events: none; z-index: 9999;
+  font-size: 36px; line-height: 1; transform: translate(-50%,-50%); display: none;
+  transition: font-size 0.12s ease;
+}
+#drag-ghost.over-stage { font-size: 64px; }
 
-.a-table { display: flex; gap: 6px; }
-.a-col-a { flex: 1 1 auto; min-width: 0; }
-.a-col-b { flex: 0 0 auto; }
-.a-table .a-col-a > div,
-.a-table .a-col-b > div { font-size: 12px; color: #1a1a1a; line-height: 1.9; white-space: nowrap; }
-.a-col-a > div { overflow: hidden; text-overflow: ellipsis; }
-
-.a-email { font-size: 12px; color: #1a1a1a; text-decoration: none; transition: opacity 0.2s; }
-.a-email:hover { opacity: 0.45; }
+@media (max-width: 760px) {
+  #about-card { max-height: 45%; }
+  #emoji-panel { height: 260px; }
+  #emoji-grid { grid-template-columns: repeat(7, 1fr); }
+}
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 </head>
@@ -352,969 +301,1007 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 <footer id="footer"><span id="status-copy">© 2026 All Rights Reserved</span><span id="status-bar"></span><button id="party-toggle" title="Party Mode"><svg width="51" height="30" viewBox="0 0 51 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M39.0565 20H38.3481C39.4399 18.3361 39.9873 16.6694 39.9873 15C39.9873 14.3472 39.9082 13.7 39.7502 13.0583C39.6272 12.5389 39.4516 12.0389 39.2292 11.5611C39.0857 11.25 38.793 10.7278 38.3452 10H39.0535C39.7414 10.8694 40.2478 11.7444 40.5785 12.6222C40.8595 13.3778 41 14.1694 41 14.9944C41 15.9306 40.8097 16.8361 40.4322 17.7111C40.0546 18.5861 39.595 19.3472 39.0535 20H39.0565ZM34.2825 12.4611C34.6835 12.4611 35.0787 12.5611 35.4679 12.7583C35.8572 12.9556 36.1558 13.2389 36.3724 13.6056C36.589 13.9722 36.6973 14.3556 36.6973 14.75C36.6973 15.3861 36.4602 15.925 35.989 16.3722C35.5177 16.8194 34.9499 17.0444 34.2825 17.0444C33.6151 17.0444 33.0444 16.8194 32.5731 16.3722C32.1019 15.925 31.8648 15.3833 31.8648 14.75C31.8648 14.35 31.9731 13.9694 32.1897 13.6028C32.4063 13.2361 32.7078 12.9556 33.0941 12.7583C33.4805 12.5611 33.8786 12.4611 34.2825 12.4611ZM29.491 12.8306L29.2393 11.4056V10.1306H30.3632V11.4056L30.0998 12.8306H29.491ZM22.0183 14.9889H22.6886C22.6886 15.9667 23.1335 16.7 24.0262 17.1833C24.4712 17.4306 24.919 17.5528 25.3639 17.5528C25.8088 17.5528 26.2566 17.4306 26.7015 17.1833C27.5972 16.6944 28.045 15.9611 28.045 14.9889H28.7153C28.7153 16.2111 28.1563 17.125 27.0381 17.7361C26.4791 18.0417 25.923 18.1944 25.3668 18.1944C24.8107 18.1944 24.2516 18.0417 23.6955 17.7361C22.5803 17.125 22.0242 16.2111 22.0242 14.9889H22.0183ZM20.587 12.8306L20.3353 11.4056V10.1306H21.4593V11.4056L21.1958 12.8306H20.587ZM16.4541 12.4611C16.8551 12.4611 17.2502 12.5611 17.6395 12.7583C18.0259 12.9556 18.3274 13.2389 18.544 13.6056C18.7606 13.9722 18.8688 14.3556 18.8688 14.75C18.8688 15.3861 18.6318 15.925 18.1605 16.3722C17.6893 16.8194 17.1214 17.0444 16.4541 17.0444C15.7867 17.0444 15.2159 16.8194 14.7447 16.3722C14.2734 15.925 14.0364 15.3833 14.0364 14.75C14.0364 14.35 14.1447 13.9694 14.3612 13.6028C14.5778 13.2361 14.8793 12.9556 15.2657 12.7583C15.6521 12.5611 16.0501 12.4611 16.4541 12.4611ZM11.9465 20C11.402 19.3472 10.9425 18.5861 10.5649 17.7111C10.1873 16.8361 10 15.9306 10 14.9944C10 14.1694 10.1405 13.3778 10.4215 12.6222C10.7522 11.7444 11.2586 10.8694 11.9465 10H12.6548C12.2128 10.7222 11.9201 11.2361 11.7767 11.5444C11.5542 12.0222 11.3786 12.5222 11.2498 13.0417C11.0918 13.6917 11.0127 14.3417 11.0127 14.9972C11.0127 16.6667 11.5601 18.3333 12.6519 19.9972H11.9435L11.9465 20Z" fill="currentColor"/></svg></button></footer>
 
 <div id="clip">
-
   <div id="load-overlay"></div>
 
-  <canvas id="bg-canvas"></canvas>
   <video id="bg-video" autoplay muted playsinline></video>
-  <div id="cam-denied"></div>
   <canvas id="draw-canvas"></canvas>
+  <div id="emoji-stage"></div>
 
-  <!-- Mode tabs — top-left -->
-  <div id="mode-tabs">
-    <span class="mode-tab active" id="tab-canvas" onclick="setMode('canvas')">Canvas</span>
-    <span class="mode-tab" id="tab-emoji" onclick="window.location.href='emoji.html'">Emoji Collage</span>
+  <div id="prompt" class="pill">make something fun :d</div>
+
+  <!-- Color picker -->
+  <div id="color-panel" class="panel">
+    <div id="current-dot" class="dot"></div>
+    <div id="bar-wrap">
+      <div id="color-bar"></div>
+      <div id="bar-cursor"></div>
+    </div>
+    <div id="recent-colors"></div>
   </div>
 
-  <!-- Controls group — bottom-left row -->
-  <div id="controls-wrap">
-    <div id="capture-frame" class="glass-frame">
-      <button id="capture-btn" onclick="captureDrawing()">Capture</button>
-    </div>
-    <div id="draw-controls" class="glass-frame">
-      <button id="clear-btn" onclick="clearCanvas()">Clear</button>
-      <button id="undo-btn" onclick="undoCanvas()">Undo</button>
-      <button id="redo-btn" onclick="redoCanvas()">Redo</button>
-    </div>
-    <div id="brush-shortcut" class="glass-frame">
-      <span>Brush Size Shortcut:</span>
-      <span id="key-caps-group" style="display:inline-flex;gap:5px;">
-        <span class="key-cap" style="cursor:pointer;" onclick="_brushHeld=0;_brushStep(-1)"><svg width="3" height="7" viewBox="0 0 3 7" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 0V7H3V6.45465H0.764151V0.545349H3V0H0Z" fill="black"/></svg></span>
-        <span class="key-cap" style="cursor:pointer;" onclick="_brushHeld=0;_brushStep(1)"><svg width="3" height="7" viewBox="0 0 3 7" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 0V7H0V6.45465H2.23585V0.545349H0V0H3Z" fill="black"/></svg></span>
-      </span>
-    </div>
-    <div id="bg-shortcut" class="glass-frame" onclick="cycleBackground()">
-      <span>Background Toggle:</span>
-      <span class="key-cap" style="color:#1a1a1a;">b</span>
-    </div>
-    <div id="eyedropper-shortcut" class="glass-frame" onclick="setEyedropperMode(!eyedropperMode)" style="cursor:pointer;">
-      <span>Eyedropper</span>
-      <span class="key-cap" id="eyedropper-key" style="color:#1a1a1a;">i</span>
-    </div>
+  <!-- Emoji keyboard -->
+  <div id="emoji-panel" class="panel">
+    <div id="emoji-head">Emojis</div>
+    <div id="emoji-cats"></div>
+    <div id="emoji-grid-wrap"><div id="emoji-grid"></div></div>
   </div>
 
-  <!-- Color bar — current swatch + bar + recent colors, all centered -->
-  <div id="color-bar-wrap">
-    <div id="current-color-swatch"></div>
-    <div id="bar-container">
-      <canvas id="color-bar-canvas"></canvas>
-      <div id="color-bar-cursor"></div>
+  <!-- Bottom toolbar -->
+  <div id="toolbar">
+    <div class="pill" id="mode-pill">
+      <button id="tab-canvas" class="active" onclick="setMode('canvas')">Canvas</button>
+      <button id="tab-emoji" onclick="setMode('emoji')">Emoji Collage</button>
     </div>
-    <div id="recent-colors">
-      <div class="recent-swatch" id="recent-0"></div>
-      <div class="recent-swatch" id="recent-1"></div>
-      <div class="recent-swatch" id="recent-2"></div>
-      <div class="recent-swatch" id="recent-3"></div>
+    <div class="pill" id="tool-icons">
+      <button id="undo-btn" onclick="undo()" data-status="Undo"><svg width="9" height="8" viewBox="0 0 9 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.35099 -2.31266e-05C6.14336 -2.31266e-05 6.82202 0.265258 7.38698 0.795821C7.95194 1.32638 8.23442 1.9795 8.23442 2.75516C8.23442 3.53083 7.95194 4.18309 7.38698 4.71194C6.82202 5.24078 6.14336 5.50521 5.35099 5.50521H1.54795L3.05514 7.01253L2.48436 7.58331L2.56681e-06 5.09896L2.48436 2.6146L3.05514 3.18538L1.54795 4.69271H5.35099C5.91631 4.69271 6.40277 4.50696 6.81038 4.13547C7.21807 3.76388 7.42192 3.30378 7.42192 2.75516C7.42192 2.20655 7.21807 1.74563 6.81038 1.37243C6.40277 0.999126 5.91631 0.812477 5.35099 0.812477H1.46359V-2.31266e-05H5.35099Z" fill="currentColor"/></svg></button>
+      <button id="clear-btn" onclick="clearAll()" data-status="Clear"><svg width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 6.51128L2.96838 3.5429L0 0.574524L0.574524 0L3.5429 2.96838L6.51128 0L7.0858 0.574524L4.11742 3.5429L7.0858 6.51128L6.51128 7.0858L3.5429 4.11742L0.574524 7.0858L0 6.51128Z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="pill" id="cam-pill">
+      <button id="cam-btn" onclick="toggleCamera()" data-status="Camera"><svg width="11" height="9" viewBox="0 0 11 9" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.05437 8.75C0.759792 8.75 0.510417 8.64792 0.30625 8.44375C0.102083 8.23958 0 7.99016 0 7.69548V1.05452C0 0.75984 0.102083 0.510417 0.30625 0.30625C0.510417 0.102083 0.759792 0 1.05437 0H7.69548C7.99006 0 8.23944 0.102083 8.4436 0.30625C8.64777 0.510417 8.74985 0.75984 8.74985 1.05452V3.72444L10.8028 1.67154V7.07846L8.74985 5.02556V7.69548C8.74985 7.99016 8.64777 8.23958 8.4436 8.44375C8.23944 8.64792 7.99006 8.75 7.69548 8.75H1.05437ZM1.05437 7.875H7.69548C7.74778 7.875 7.79076 7.85818 7.8244 7.82454C7.85813 7.7909 7.875 7.74788 7.875 7.69548V1.05452C7.875 1.00212 7.85813 0.959097 7.8244 0.925458C7.79076 0.89182 7.74778 0.875 7.69548 0.875H1.05437C1.00207 0.875 0.959097 0.89182 0.925458 0.925458C0.891819 0.959097 0.875 1.00212 0.875 1.05452V7.69548C0.875 7.74788 0.891819 7.7909 0.925458 7.82454C0.959097 7.85818 1.00207 7.875 1.05437 7.875Z" fill="currentColor"/></svg></button>
+    </div>
+    <div class="pill" id="capture-pill">
+      <button id="capture-btn" onclick="capture()">Capture</button>
     </div>
   </div>
 
-  <!-- About card — top-right -->
+  <!-- About card -->
   <div id="about-card">
-    <div id="card-scroll">
-    <div id="card-inner">
+    <section class="sec open" id="sec-about">
+      <button class="sec-head" onclick="toggleSec(this)"><span>About</span><span class="sec-tog">(-)</span></button>
+      <div class="sec-body"><div class="sec-inner"><div class="sec-pad bio">
+        <p>Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Donec odio. Quisque volutpat mattis eros. Nullam malesuada erat ut turpis. Suspendisse urna nibh viverra non semper suscipit posuere a pede.</p>
+        <p>Donec nec justo eget felis facilisis fermentum. Aliquam porttitor mauris sit amet orci. Aenean dignissim pellentesque felis.</p>
+        <p>Morbi in sem quis dui placerat ornare. Pellentesque odio nisi euismod in pharetra a ultricies in diam. Sed arcu. Cras consequat.rnare. Pellentesque odio nisi euismod in pharetra a ultricies in diam. Sed arcu. Cras consequat.</p>
+      </div></div></div>
+    </section>
 
-      <div id="sec-bio-head" onclick="togglePanel()">
-        <span id="sec-bio-title">Naman Nanda</span>
-        <span id="sec-bio-x" class="rot-x">&#215;</span>
-      </div>
+    <section class="sec">
+      <button class="sec-head" onclick="toggleSec(this)"><span>Awards</span><span class="sec-tog">(+)</span></button>
+      <div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">
+        <div>Good Design Award</div><div>2025</div>
+        <div>Time Best Inventions</div><div>2024</div>
+        <div>GQ Design Award</div><div>2023</div>
+        <div>Fast Companies’ World Changing Ideas</div><div>2021</div>
+      </div></div></div>
+    </section>
 
-      <div id="card-body">
+    <section class="sec">
+      <button class="sec-head" onclick="toggleSec(this)"><span>Contact</span><span class="sec-tog">(+)</span></button>
+      <div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">
+        <a href="mailto:namannanda@icloud.com">namannanda@icloud.com</a><div></div>
+      </div></div></div>
+    </section>
 
-        <div id="sec-bio-body">
-          <p class="a-bio-p">Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Donec odio. Quisque volutpat mattis eros. Nullam malesuada erat ut turpis. Suspendisse urna nibh viverra non semper suscipit posuere a pede. Donec nec justo eget felis facilisis fermentum. Aliquam porttitor mauris sit amet orci. Aenean dignissim pellentesque felis.</p>
-        </div>
+    <section class="sec">
+      <button class="sec-head" onclick="toggleSec(this)"><span>Press</span><span class="sec-tog">(+)</span></button>
+      <div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">
+        <div>Good Design Award</div><div>2025</div>
+        <div>Time Best Inventions</div><div>2024</div>
+        <div>GQ Design Award</div><div>2023</div>
+        <div>Fast Companies’ World Changing Ideas</div><div>2021</div>
+      </div></div></div>
+    </section>
 
-        <div class="a-section">
-          <div class="a-sec-head" onclick="toggleSec(this)">
-            <span class="a-sec-title">Awards</span>
-            <span class="rot-x">&#215;</span>
-          </div>
-          <div class="a-sec-body">
-            <div class="a-table">
-              <div class="a-col-a">
-                <div>Good Design Award</div><div>Time Best Inventions</div>
-                <div>GQ Design Award</div><div>Fast Companies' World Changing Ideas</div>
-              </div>
-              <div class="a-col-b">
-                <div>2025</div><div>2024</div><div>2023</div><div>2021</div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <section class="sec">
+      <button class="sec-head" onclick="toggleSec(this)"><span>Credits</span><span class="sec-tog">(+)</span></button>
+      <div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">
+        <div>Ryan Stewart</div><div>Design + Dev</div>
+        <div>Naman Nanda</div><div>Photography</div>
+        <div>Arya Tabatabai</div><div>Production Engineer</div>
+      </div></div></div>
+    </section>
+  </div>
 
-        <div class="a-section">
-          <div class="a-sec-head" onclick="toggleSec(this)">
-            <span class="a-sec-title">Contact</span>
-            <span class="rot-x">&#215;</span>
-          </div>
-          <div class="a-sec-body">
-            <a class="a-email" href="mailto:namannanda@icloud.com">namannanda@icloud.com</a>
-          </div>
-        </div>
+  <div id="emoji-tooltip"></div>
+</div>
 
-        <div class="a-section">
-          <div class="a-sec-head" onclick="toggleSec(this)">
-            <span class="a-sec-title">Press</span>
-            <span class="rot-x">&#215;</span>
-          </div>
-          <div class="a-sec-body">
-            <div class="a-table">
-              <div class="a-col-a">
-                <div>Good Design Award</div><div>Time Best Inventions</div>
-                <div>GQ Design Award</div><div>Fast Companies' World Changing Ideas</div>
-              </div>
-              <div class="a-col-b">
-                <div>2025</div><div>2024</div><div>2023</div><div>2021</div>
-              </div>
-            </div>
-          </div>
-        </div>
+<div id="drag-ghost"></div>
 
-        <div class="a-section">
-          <div class="a-sec-head" onclick="toggleSec(this)">
-            <span class="a-sec-title">Credits</span>
-            <span class="rot-x">&#215;</span>
-          </div>
-          <div class="a-sec-body">
-            <div class="a-table">
-              <div class="a-col-a">
-                <div>Ryan Stewart</div>
-              </div>
-              <div class="a-col-b">
-                <div>Design + Dev</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="a-section" id="sec-camera" style="margin-bottom:0">
-          <div class="a-sec-head" onclick="toggleSec(this)">
-            <span class="a-sec-title">Camera</span>
-            <span class="rot-x">&#215;</span>
-          </div>
-          <div class="a-sec-body">
-            <div id="cam-wrapper">
-              <div id="cam-placeholder" onclick="cardCameraClick()">
-                <span>Click &amp; Allow Camera Access</span>
-              </div>
-              <video id="cam-video" autoplay muted playsinline></video>
-            </div>
-          </div>
-        </div>
-
-      </div><!-- /#card-body -->
-
-    </div><!-- /#card-inner -->
-    </div><!-- /#card-scroll -->
-  </div><!-- /#about-card -->
-
-</div><!-- /#clip -->
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
-// ════════════════════════════════════════════════════════
-//  DESIGN CONSTANTS & LAYOUT
-// ════════════════════════════════════════════════════════
-const D = { W: 1440, card: { x: 1010, y: 30, w: 400 } };
-
 const clip       = document.getElementById('clip');
 const card       = document.getElementById('about-card');
-const bgCanvas   = document.getElementById('bg-canvas');
-const bgCtx      = bgCanvas.getContext('2d');
-const bgVideo    = document.getElementById('bg-video');
 const drawCanvas = document.getElementById('draw-canvas');
 const ctx        = drawCanvas.getContext('2d');
+const stage      = document.getElementById('emoji-stage');
+const bgVideo    = document.getElementById('bg-video');
+const promptEl   = document.getElementById('prompt');
+const colorPanel = document.getElementById('color-panel');
+const emojiPanel = document.getElementById('emoji-panel');
+const UI_SELECTOR = '#about-card, .panel, #toolbar';
 
-// ── Pastel load-in overlay ──
+// ════════════════════════════════════════════════════════
+//  LOAD-IN OVERLAY
+// ════════════════════════════════════════════════════════
 function randomPastel() {
   const last = parseInt(localStorage.getItem('bgHue') ?? '-1', 10);
   let h;
   do { h = Math.floor(Math.random() * 360); }
   while (last >= 0 && Math.min(Math.abs(h - last), 360 - Math.abs(h - last)) < 60);
   localStorage.setItem('bgHue', h);
-  const s = 35 + Math.floor(Math.random() * 20);
-  const l = 62 + Math.floor(Math.random() * 10);
-  return `hsl(${h}, ${s}%, ${l}%)`;
+  return `hsl(${h}, ${35 + Math.floor(Math.random() * 20)}%, ${62 + Math.floor(Math.random() * 10)}%)`;
 }
 const loadOverlay = document.getElementById('load-overlay');
 loadOverlay.style.background = randomPastel();
-let overlayDismissed = false;
 function dismissOverlay() {
-  if (overlayDismissed) return;
-  overlayDismissed = true;
   loadOverlay.style.opacity = '0';
-  loadOverlay.addEventListener('transitionend', () => loadOverlay.remove(), { once: true });
-  setTimeout(() => { if (loadOverlay.parentNode) loadOverlay.remove(); }, 900);
+  setTimeout(() => loadOverlay.remove(), 900);
 }
 
-// ── Background images ──
-const defaultBg = new Image();
-defaultBg.src = 'images/Nam-drawing-about.png';
-defaultBg.onload = () => {
-  if (bgMode === 'drawing1') { drawBgOnCanvas(); }
-};
-
-const defaultBg2 = new Image();
-defaultBg2.src = 'images/default-bg-2.png';
-defaultBg2.onload = () => {
-  if (bgMode === 'drawing2') { drawBgOnCanvas(); }
-};
-
-// ── Background state machine ──
-const BG_MODES = ['drawing1', 'blank', 'camera', 'drawing2', 'color'];
-let bgMode = 'drawing1';
-let bgColor = '';
-
-function drawBgOnCanvas() {
-  if (bgCanvas.width === 0 || bgCanvas.height === 0) return;
-  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
-  if (bgMode === 'drawing1') {
-    if (defaultBg.complete && defaultBg.naturalWidth) {
-      const cw = bgCanvas.width, ch = bgCanvas.height;
-      const scale = Math.min(cw / defaultBg.naturalWidth, ch / defaultBg.naturalHeight);
-      bgCtx.drawImage(defaultBg, 0, (ch - defaultBg.naturalHeight * scale) / 2,
-        defaultBg.naturalWidth * scale, defaultBg.naturalHeight * scale);
-      seedColorsFromCanvas();
-      dismissOverlay();
-    }
-    // else: wait for onload to fire drawBgOnCanvas again
-  } else if (bgMode === 'drawing2') {
-    if (defaultBg2.complete && defaultBg2.naturalWidth) {
-      const cw = bgCanvas.width, ch = bgCanvas.height;
-      const scale = Math.min(cw / defaultBg2.naturalWidth, ch / defaultBg2.naturalHeight);
-      bgCtx.drawImage(defaultBg2, 0, (ch - defaultBg2.naturalHeight * scale) / 2,
-        defaultBg2.naturalWidth * scale, defaultBg2.naturalHeight * scale);
-    }
-    dismissOverlay();
-  } else {
-    // blank / camera / party — bgCanvas stays clear
-    dismissOverlay();
-  }
-}
-
-let _cameraStream = null;
-
-async function startCamera() {
-  clip.style.background = randomPastel();
-  bgVideo.style.display = 'block';
-  try {
-    _cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    bgVideo.srcObject = _cameraStream;
-    bgVideo.addEventListener('playing', () => {
-      bgVideo.style.opacity = '1';
-      bgVideo.style.filter = 'blur(0px)';
-      if (camVideo) { camVideo.srcObject = _cameraStream; camVideo.style.display = 'block'; }
-      if (camPlaceholder) camPlaceholder.style.display = 'none';
-    }, { once: true });
-  } catch (err) {
-    const denied = document.getElementById('cam-denied');
-    if (denied) {
-      denied.textContent = 'Click to Allow Camera Access';
-      denied.classList.add('visible');
-      denied.onclick = () => { denied.classList.remove('visible'); startCamera(); };
-    }
-  }
-}
-
-function stopCamera() {
-  if (_cameraStream) { _cameraStream.getTracks().forEach(t => t.stop()); _cameraStream = null; }
-  bgVideo.srcObject = null;
-  bgVideo.style.opacity = '0';
-  bgVideo.style.filter = 'blur(28px)';
-  bgVideo.style.display = 'none';
-  const denied = document.getElementById('cam-denied');
-  if (denied) denied.classList.remove('visible');
-}
-
-// ── Card camera panel ──
-const camPlaceholder = document.getElementById('cam-placeholder');
-const camVideo = document.getElementById('cam-video');
-
-// Animate placeholder through soft pastels (matches emoji page)
-(function animatePlaceholder() {
-  const BANNED = [[160,220]];
-  let lastH = -1;
-  function nextPastel() {
-    let h;
-    do { h = Math.floor(Math.random() * 360); }
-    while (Math.abs(h - lastH) < 40 || BANNED.some(([a,b]) => h >= a && h <= b));
-    lastH = h;
-    return `hsl(${h},${35 + Math.floor(Math.random()*20)}%,${62 + Math.floor(Math.random()*10)}%)`;
-  }
-  if (camPlaceholder) {
-    camPlaceholder.style.background = nextPastel();
-    setInterval(() => { camPlaceholder.style.background = nextPastel(); }, 2000);
-  }
-})();
-
-async function cardCameraClick() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    camVideo.srcObject = stream;
-    camVideo.onloadedmetadata = () => camVideo.play();
-    camPlaceholder.style.display = 'none';
-    camVideo.style.display = 'block';
-  } catch { camPlaceholder.querySelector('span').textContent = 'Camera unavailable'; }
-}
-
-camVideo.addEventListener('click', () => {
-  if (camVideo.srcObject) { camVideo.srcObject.getTracks().forEach(t => t.stop()); camVideo.srcObject = null; }
-  camVideo.style.display = 'none';
-  camPlaceholder.querySelector('span').textContent = 'Click & Allow Camera Access';
-  camPlaceholder.style.display = 'flex';
-});
-
-function cycleBackground() {
-  const idx = BG_MODES.indexOf(bgMode);
-  setBgMode(BG_MODES[(idx + 1) % BG_MODES.length]);
-}
-
-function setBgMode(mode) {
-  const wasCamera = bgMode === 'camera';
-  bgMode = mode;
-  if (wasCamera && mode !== 'camera') stopCamera();
-  if (mode === 'camera') {
-    clip.style.background = '';
-    startCamera();
-  } else if (mode === 'color') {
-    bgColor = randomPastel();
-    clip.style.background = bgColor;
-  } else {
-    clip.style.background = '';
-  }
-  drawBgOnCanvas();
-  const secCamera = document.getElementById('sec-camera');
-  if (secCamera) secCamera.style.display = mode === 'camera' ? 'none' : '';
-  // Reset card camera panel when leaving camera bg mode
-  if (mode !== 'camera' && camVideo && camPlaceholder) {
-    if (camVideo.srcObject) { camVideo.srcObject.getTracks().forEach(t => t.stop()); camVideo.srcObject = null; }
-    camVideo.style.display = 'none';
-    camPlaceholder.style.display = 'flex';
-  }
-}
-
-// ── Dimension helpers ──
-function clipW() { return clip.offsetWidth  || (window.innerWidth  - 30); }
-function clipH() { return clip.offsetHeight || (window.innerHeight - 56); }
-
+// ════════════════════════════════════════════════════════
+//  LAYOUT
+// ════════════════════════════════════════════════════════
 function resizeCanvas() {
-  // Preserve strokes across resize
+  const w = clip.clientWidth, h = clip.clientHeight;
+  if (w === drawCanvas.width && h === drawCanvas.height) return;
   const tmp = document.createElement('canvas');
   tmp.width = drawCanvas.width; tmp.height = drawCanvas.height;
-  tmp.getContext('2d').drawImage(drawCanvas, 0, 0);
-  drawCanvas.width  = clipW();
-  drawCanvas.height = clipH();
-  ctx.drawImage(tmp, 0, 0);
-  // Resize bg canvas and redraw
-  bgCanvas.width  = clipW();
-  bgCanvas.height = clipH();
-  drawBgOnCanvas();
+  if (tmp.width && tmp.height) tmp.getContext('2d').drawImage(drawCanvas, 0, 0);
+  drawCanvas.width = w; drawCanvas.height = h;
+  if (tmp.width && tmp.height) ctx.drawImage(tmp, 0, 0);
 }
-
-function layout() {
-  const w = clipW();
-  const h = clipH();
-  const u = w / D.W;
-  card.style.top      = '20px';
-  card.style.right    = '20px';
-  card.style.width    = Math.round(D.card.w * u) + 'px';
-  card.style.maxHeight = (h - 40) + 'px';
-  resizeCanvas();
-  drawColorBar();
-  updateBtns();
-  updateCursor();
-  updateCurrentSwatch();
-  renderRecentColors();
-}
-
-window.addEventListener('resize', layout);
-requestAnimationFrame(() => requestAnimationFrame(() => layout()));
+window.addEventListener('resize', resizeCanvas);
+requestAnimationFrame(() => requestAnimationFrame(() => { resizeCanvas(); dismissOverlay(); }));
 
 // ════════════════════════════════════════════════════════
-//  SECTION TOGGLE
+//  ABOUT CARD SECTIONS
 // ════════════════════════════════════════════════════════
-function togglePanel() {
-  const body = document.getElementById('card-body');
-  const icon = document.getElementById('sec-bio-x');
-  body.classList.toggle('collapsed');
-  icon.classList.toggle('closed');
-}
-
 function toggleSec(head) {
-  const body = head.nextElementSibling;
-  const icon = head.querySelector('.rot-x');
-  body.classList.toggle('collapsed');
-  icon.classList.toggle('closed');
+  const sec = head.parentElement;
+  const open = sec.classList.toggle('open');
+  head.querySelector('.sec-tog').textContent = open ? '(-)' : '(+)';
 }
 
 // ════════════════════════════════════════════════════════
-//  COLOR BAR
+//  MODES + PANELS
 // ════════════════════════════════════════════════════════
-const barCanvas   = document.getElementById('color-bar-canvas');
-const barCtx      = barCanvas.getContext('2d');
-const barCursorEl = document.getElementById('color-bar-cursor');
-let currentColor  = [0, 0, 0];
-let barT          = 0.06;
-let barDragging   = false;
+let mode = 'canvas';
+let openPanel = null;
 
-let recentColors = [null, null, null, null];
-
-function updateCurrentSwatch() {
-  const [r, g, b] = currentColor;
-  const el = document.getElementById('current-color-swatch');
-  if (el) el.style.background = `rgb(${r},${g},${b})`;
+function showPanel(name) {
+  openPanel = name;
+  colorPanel.classList.toggle('open', name === 'color');
+  emojiPanel.classList.toggle('open', name === 'emoji');
 }
 
-function renderRecentColors() {
-  for (let i = 0; i < 4; i++) {
-    const el = document.getElementById('recent-' + i);
-    if (!el) continue;
-    if (recentColors[i]) {
-      const [r, g, b] = recentColors[i];
-      const a = i >= 2 ? '0.12' : '1';
-      el.style.background = `rgba(${r},${g},${b},${a})`;
-    } else {
-      const a = i >= 2 ? '0.12' : '0.35';
-      el.style.background = `rgba(180,180,180,${a})`;
-    }
-    el.style.opacity = '1';
-  }
+function setMode(m) {
+  const panel = m === 'canvas' ? 'color' : 'emoji';
+  if (m === mode) { showPanel(openPanel === panel ? null : panel); return; }
+  mode = m;
+  document.getElementById('tab-canvas').classList.toggle('active', m === 'canvas');
+  document.getElementById('tab-emoji').classList.toggle('active', m === 'emoji');
+  clip.classList.toggle('emoji-mode', m === 'emoji');
+  if (m === 'canvas') selectEmoji(null);
+  showPanel(panel);
 }
 
-function addRecentColor(color) {
-  const [r, g, b] = color;
-  if (recentColors.length > 0 && recentColors[0] !== null) {
-    const [lr, lg, lb] = recentColors[0];
-    if (lr === r && lg === g && lb === b) return;
-  }
-  recentColors.unshift([r, g, b]);
-  if (recentColors.length > 4) recentColors.length = 4;
-  renderRecentColors();
+// ════════════════════════════════════════════════════════
+//  PROMPT PILL — hides once anything is on the canvas
+// ════════════════════════════════════════════════════════
+let drawn = false;
+function updatePrompt() {
+  promptEl.classList.toggle('hidden', drawn || placedEmojis.length > 0);
 }
 
-document.querySelectorAll('.recent-swatch').forEach((el, i) => {
-  el.addEventListener('click', e => {
-    e.stopPropagation();
-    if (recentColors[i]) {
-      currentColor = [...recentColors[i]];
-      updateCurrentSwatch();
-    }
+// ════════════════════════════════════════════════════════
+//  COLOR PICKER
+// ════════════════════════════════════════════════════════
+const barWrap   = document.getElementById('bar-wrap');
+const barCursor = document.getElementById('bar-cursor');
+const currentDot = document.getElementById('current-dot');
+const recentWrap = document.getElementById('recent-colors');
+let barT = 0.22;
+let currentColor = [0, 0, 0];
+let recentColors = [[30,155,233], [242,96,63], [141,136,232], [255,243,176]];
+let barDragging = false;
+
+function hslToRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+function colorAtT(t) { return hslToRgb(300 * (1 - t), 100, t > 0.8 ? 50 - (t - 0.8) * 25 : 50); }
+
+function renderColor() {
+  currentDot.style.background = `rgb(${currentColor.join(',')})`;
+  barCursor.style.left = (barT * 100) + '%';
+}
+function renderRecent() {
+  recentWrap.innerHTML = '';
+  recentColors.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'dot recent-swatch';
+    el.style.background = `rgb(${c.join(',')})`;
+    el.addEventListener('mousedown', e => { e.stopPropagation(); currentColor = [...c]; renderColor(); });
+    recentWrap.appendChild(el);
   });
-});
-
-function drawColorBar() {
-  barCanvas.width  = Math.round(clipW() * 0.24) || 230;
-  barCanvas.height = 11;
-  const w = barCanvas.width;
-
-  const g = barCtx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0.00, '#ffffff');
-  g.addColorStop(0.06, '#000000');
-  g.addColorStop(0.12, 'hsl(0,100%,50%)');
-  g.addColorStop(0.25, 'hsl(40,100%,50%)');
-  g.addColorStop(0.33, 'hsl(60,100%,50%)');
-  g.addColorStop(0.44, 'hsl(120,100%,50%)');
-  g.addColorStop(0.54, 'hsl(180,100%,50%)');
-  g.addColorStop(0.61, 'hsl(210,100%,50%)');
-  g.addColorStop(0.68, 'hsl(240,100%,50%)');
-  g.addColorStop(0.78, 'hsl(270,100%,50%)');
-  g.addColorStop(0.85, 'hsl(300,100%,50%)');
-  g.addColorStop(0.93, 'hsl(330,100%,50%)');
-  g.addColorStop(1.00, 'hsl(360,100%,50%)');
-  barCtx.fillStyle = g;
-  barCtx.fillRect(0, 0, w, barCanvas.height);
-
-  updateBarCursor();
-  const px = Math.min(Math.round(barT * (w - 1)), w - 1);
-  const d  = barCtx.getImageData(px, 0, 1, 1).data;
-  currentColor = [d[0], d[1], d[2]];
-  updateCurrentSwatch();
 }
-
-function updateBarCursor() {
-  barCursorEl.style.left = (barT * 100) + '%';
+function addRecentColor(c) {
+  if (recentColors.some(r => r[0] === c[0] && r[1] === c[1] && r[2] === c[2])) return;
+  recentColors.unshift([...c]);
+  recentColors.length = 4;
+  renderRecent();
 }
-
 function pickFromBar(clientX) {
-  const rect = barCanvas.getBoundingClientRect();
-  barT = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-  const px = Math.min(Math.round(barT * (barCanvas.width - 1)), barCanvas.width - 1);
-  const d  = barCtx.getImageData(px, 0, 1, 1).data;
-  currentColor = [d[0], d[1], d[2]];
-  updateBarCursor();
-  updateCurrentSwatch();
+  const r = barWrap.getBoundingClientRect();
+  barT = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+  currentColor = colorAtT(barT);
+  renderColor();
 }
-
-barCanvas.addEventListener('mousedown', e => {
-  barDragging = true;
-  pickFromBar(e.clientX);
-});
+barWrap.addEventListener('mousedown', e => { e.stopPropagation(); barDragging = true; pickFromBar(e.clientX); });
+document.addEventListener('mousemove', e => { if (barDragging) pickFromBar(e.clientX); });
 document.addEventListener('mouseup', () => { barDragging = false; });
+currentColor = colorAtT(barT);
+renderColor();
+renderRecent();
 
 // ════════════════════════════════════════════════════════
-//  UNDO / REDO HISTORY
+//  DRAWING — airbrush stipple
 // ════════════════════════════════════════════════════════
 const MAX_HISTORY = 30;
-const undoStack = [];
-const redoStack = [];
-let drawn = false;
-
-function updateBtns() {}
-
-function saveHistory() {
-  undoStack.push(ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
-  if (undoStack.length > MAX_HISTORY) undoStack.shift();
-  redoStack.length = 0;
-  drawn = true;
-}
-
-function undoCanvas() {
-  if (undoStack.length === 0) return;
-  redoStack.push(ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
-  const prev = undoStack.pop();
-  ctx.putImageData(prev, 0, 0);
-  if (undoStack.length === 0) drawn = false;
-}
-
-function redoCanvas() {
-  if (redoStack.length === 0) return;
-  undoStack.push(ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
-  const next = redoStack.pop();
-  ctx.putImageData(next, 0, 0);
-  drawn = true;
-}
-
-function clearCanvas() {
-  ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
-  drawn = false;
-  undoStack.length = 0;
-  redoStack.length = 0;
-}
-
-// ════════════════════════════════════════════════════════
-//  AIRBRUSH — fine pixelated stipple
-// ════════════════════════════════════════════════════════
-let drawing = false;
-let lastX = 0, lastY = 0;
-
+const canvasUndo = [];
+let drawing = false, lastX = 0, lastY = 0;
 let brushRadius = 6;
-const MIN_BRUSH = 1;
-const MAX_BRUSH = 100;
-
-function updateCursor() {
-  const r   = brushRadius;
-  const pad = 2;
-  const d   = (r + pad) * 2;
-  const c   = r + pad;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${d}' height='${d}'>`
-    + `<circle cx='${c}' cy='${c}' r='${r}' fill='none' stroke='rgba(255,255,255,0.7)' stroke-width='2'/>`
-    + `<circle cx='${c}' cy='${c}' r='${r}' fill='none' stroke='rgba(0,0,0,0.55)' stroke-width='1'/>`
-    + `</svg>`;
-  clip.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${c} ${c}, crosshair`;
-}
-
-// ════════════════════════════════════════════════════════
-//  EYEDROPPER MODE
-// ════════════════════════════════════════════════════════
-let eyedropperMode = false;
-
-function getEyedropperCursor() {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'>`
-    + `<line x1='11' y1='2' x2='11' y2='7' stroke='#000' stroke-width='1.5'/>`
-    + `<line x1='11' y1='15' x2='11' y2='20' stroke='#000' stroke-width='1.5'/>`
-    + `<line x1='2' y1='11' x2='7' y2='11' stroke='#000' stroke-width='1.5'/>`
-    + `<line x1='15' y1='11' x2='20' y2='11' stroke='#000' stroke-width='1.5'/>`
-    + `<circle cx='11' cy='11' r='3.5' fill='none' stroke='#000' stroke-width='1.5'/>`
-    + `</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 11 11, crosshair`;
-}
-
-function setEyedropperMode(on) {
-  eyedropperMode = on;
-  const shortcut = document.getElementById('eyedropper-shortcut');
-  if (on) {
-    shortcut.classList.add('active');
-    clip.style.cursor = getEyedropperCursor();
-  } else {
-    shortcut.classList.remove('active');
-    updateCursor();
-  }
-}
-
-// Brush size keys — immediate step on first press, accelerating on hold
-let _brushInterval = null, _brushHeld = 0;
-
-function _brushStep(dir) {
-  const step = _brushHeld < 600 ? 1 : _brushHeld < 1400 ? 3 : 8;
-  brushRadius = Math.max(MIN_BRUSH, Math.min(MAX_BRUSH, brushRadius + dir * step));
-  updateCursor();
-}
-
-document.addEventListener('keydown', e => {
-  if (e.key === '[' || e.key === ']') {
-    if (!e.repeat) {
-      clearInterval(_brushInterval);
-      const dir = e.key === '[' ? -1 : 1;
-      _brushHeld = 0;
-      _brushStep(dir);
-      _brushInterval = setInterval(() => { _brushHeld += 40; _brushStep(dir); }, 40);
-    }
-  }
-  if (e.key === 'i' || e.key === 'I') { setEyedropperMode(!eyedropperMode); }
-  if (e.key === 'b' || e.key === 'B') { cycleBackground(); }
-});
-
-document.addEventListener('keyup', e => {
-  if (e.key === '[' || e.key === ']') {
-    clearInterval(_brushInterval); _brushInterval = null; _brushHeld = 0;
-  }
-});
 
 function airbrush(x, y) {
-  const RADIUS = brushRadius;
-  const COUNT  = Math.max(6, Math.round(brushRadius * 3));
+  const count = Math.max(6, Math.round(brushRadius * 3));
   const [r, g, b] = currentColor;
-  for (let i = 0; i < COUNT; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist  = Math.min(Math.random(), Math.random()) * RADIUS;
-    const px = Math.round(x + Math.cos(angle) * dist);
-    const py = Math.round(y + Math.sin(angle) * dist);
-    ctx.fillStyle = `rgba(${r},${g},${b},0.88)`;
-    ctx.fillRect(px, py, 1, 1);
+  ctx.fillStyle = `rgba(${r},${g},${b},0.88)`;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.min(Math.random(), Math.random()) * brushRadius;
+    ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1);
   }
 }
-
 function clipPos(e) {
   const r = clip.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
-function isNonDrawTarget(el) {
-  if (currentMode === 'emoji') return true;
-  return el.closest('#about-card, #controls-wrap, #color-bar-wrap, #mode-tabs');
-}
-
 document.addEventListener('mousedown', e => {
-  if (!e.target?.closest?.('#clip')) return;
-  if (eyedropperMode && currentMode !== 'emoji') {
-    if (!e.target.closest('#about-card, #controls-wrap, #color-bar-wrap, #mode-tabs')) {
-      e.preventDefault();
-      const { x, y } = clipPos(e);
-      const px = Math.round(Math.max(0, Math.min(x, drawCanvas.width  - 1)));
-      const py = Math.round(Math.max(0, Math.min(y, drawCanvas.height - 1)));
-      // Check stroke layer first
-      const sd = ctx.getImageData(px, py, 1, 1).data;
-      if (sd[3] > 0) {
-        currentColor = [sd[0], sd[1], sd[2]];
-      } else if (bgMode === 'camera' && bgVideo.readyState >= 2) {
-        // Sample from mirrored video (matches what user sees)
-        const tmp = document.createElement('canvas');
-        tmp.width = drawCanvas.width; tmp.height = drawCanvas.height;
-        drawVideoMirroredCover(tmp.getContext('2d'), tmp.width, tmp.height);
-        const vd = tmp.getContext('2d').getImageData(px, py, 1, 1).data;
-        currentColor = [vd[0], vd[1], vd[2]];
-      } else if (bgMode === 'drawing1' || bgMode === 'drawing2') {
-        const bpx = Math.min(px, bgCanvas.width - 1);
-        const bpy = Math.min(py, bgCanvas.height - 1);
-        const bd = bgCtx.getImageData(bpx, bpy, 1, 1).data;
-        currentColor = bd[3] > 0 ? [bd[0], bd[1], bd[2]] : [255, 255, 255];
-      } else {
-        currentColor = [255, 255, 255];
-      }
-      addRecentColor(currentColor);
-      updateCurrentSwatch();
-      setEyedropperMode(false);
-      return;
-    }
-  }
-  if (isNonDrawTarget(e.target)) return;
+  if (mode !== 'canvas' || !e.target.closest('#clip') || e.target.closest(UI_SELECTOR)) return;
   e.preventDefault();
-  saveHistory();
+  canvasUndo.push(ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+  if (canvasUndo.length > MAX_HISTORY) canvasUndo.shift();
   drawing = true;
-  const { x, y } = clipPos(e);
-  lastX = x; lastY = y;
-  airbrush(x, y);
+  drawn = true;
+  updatePrompt();
+  ({ x: lastX, y: lastY } = clipPos(e));
+  airbrush(lastX, lastY);
 });
-
 document.addEventListener('mousemove', e => {
-  if (barDragging) pickFromBar(e.clientX);
   if (!drawing) return;
   const { x, y } = clipPos(e);
   const steps = Math.max(1, Math.ceil(Math.hypot(x - lastX, y - lastY) / 2));
   for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    airbrush(lastX + (x - lastX) * t, lastY + (y - lastY) * t);
+    airbrush(lastX + (x - lastX) * i / steps, lastY + (y - lastY) * i / steps);
   }
   lastX = x; lastY = y;
 });
-
 window.addEventListener('mouseup', () => {
   if (drawing) addRecentColor(currentColor);
   drawing = false;
 });
-window.addEventListener('mouseleave', () => { drawing = false; });
 
 // ════════════════════════════════════════════════════════
-//  SEED COLORS FROM BACKGROUND CANVAS
+//  EMOJI DATA
 // ════════════════════════════════════════════════════════
-function seedColorsFromCanvas() {
-  if (bgMode !== 'drawing1' && bgMode !== 'drawing2') return;
-  const w = bgCanvas.width, h = bgCanvas.height;
-  if (w === 0 || h === 0) return;
-  const found = [];
-  outer: for (let sy = 0.15; sy <= 0.85; sy += 0.07) {
-    for (let sx = 0.05; sx <= 0.75; sx += 0.05) {
-      const d = bgCtx.getImageData(Math.round(sx * w), Math.round(sy * h), 1, 1).data;
-      if (d[3] < 30) continue;
-      if (d[0] > 220 && d[1] > 220 && d[2] > 220) continue;
-      const col = [d[0], d[1], d[2]];
-      const isDupe = found.some(c => Math.abs(c[0]-col[0])+Math.abs(c[1]-col[1])+Math.abs(c[2]-col[2]) < 30);
-      if (!isDupe) { found.push(col); if (found.length >= 4) break outer; }
-    }
+const SKIN_TONES = ['\u{1F3FB}','\u{1F3FC}','\u{1F3FD}','\u{1F3FE}','\u{1F3FF}'];
+// Helper: base emoji + all 5 skin tone variants
+function T(e) {
+  return [e, ...SKIN_TONES.map(t => e+t)];
+}
+// Helper: person + skin tones + ZWJ + modifier (for hair/style ZWJ sequences)
+// e.g. TZwj('🧑','🦰') → ['🧑‍🦰','🧑🏻‍🦰',...]
+function TZwj(person, mod) {
+  return [person+'‍'+mod, ...SKIN_TONES.map(t => person+t+'‍'+mod)];
+}
+// Helper: same as T() but strips VS16 (U+FE0F) before inserting tone modifier
+// needed for sport/activity emojis like 🏋️ where tone goes before the variation selector
+function TS(e) {
+  const b = e.replace(/️/, '');
+  return [e, b+'\u{1F3FB}', b+'\u{1F3FC}', b+'\u{1F3FD}', b+'\u{1F3FE}', b+'\u{1F3FF}'];
+}
+// Helper: gender-only ZWJ variants (no skin tone), VS16-safe
+function TGS(e) {
+  const b = e.replace(/️/, '');
+  const result = [e];
+  for (const t of ['\u{1F3FB}','\u{1F3FC}','\u{1F3FD}','\u{1F3FE}','\u{1F3FF}']) result.push(b+t);
+  for (const g of ['‍♂️', '‍♀️']) {
+    result.push(e+g);
+    for (const t of ['\u{1F3FB}','\u{1F3FC}','\u{1F3FD}','\u{1F3FE}','\u{1F3FF}']) result.push(b+t+g);
   }
-  if (found.length > 0) {
-    recentColors = [...found, ...Array(4).fill(null)].slice(0, 4);
-    renderRecentColors();
-  }
+  return result;
+}
+// Helper: base + male + female ZWJ variants
+function G(e) {
+  return [e, e+'‍♂️', e+'‍♀️'];
+}
+// Helper: gender variants each with skin tones
+function TG(e) {
+  const result = [];
+  const tones = ['', '\u{1F3FB}', '\u{1F3FC}', '\u{1F3FD}', '\u{1F3FE}', '\u{1F3FF}'];
+  for (const t of tones) result.push(e+t);
+  for (const g of ['‍♂️', '‍♀️'])
+    for (const t of tones) result.push(e+t+g);
+  return result;
 }
 
-// ════════════════════════════════════════════════════════
-//  VIDEO HELPERS
-// ════════════════════════════════════════════════════════
-function drawVideoMirroredCover(vctx, w, h) {
-  const vw = bgVideo.videoWidth  || w;
-  const vh = bgVideo.videoHeight || h;
-  const scale = Math.max(w / vw, h / vh);
-  const dw = vw * scale, dh = vh * scale;
-  vctx.save();
-  vctx.translate(w, 0);
-  vctx.scale(-1, 1);
-  vctx.drawImage(bgVideo, (w - dw) / 2, (h - dh) / 2, dw, dh);
-  vctx.restore();
+const EMOJI_CATS = {
+  Smileys: [
+    '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','🫠','😉','😊','😇',
+    '🥰','😍','🤩','😘','😗','☺️','😚','😙','🥲','😋','😛','😜','🤪','😝',
+    '🤑','🤗','🤭','🫢','🫣','🤫','🤔','🫡','🤐','🤨','😐','😑','😶','🫥',
+    '😏','😒','🙄','😬','🤥','🫨','🙂‍↕️','🙂‍↔️','🫩','😌','😔','😪','🤤','😴',
+    '😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','😵‍💫','🤯','🤠',
+    '🥳','🥸','😎','🤓','🧐','😕','🫤','😟','🙁','☹️','😮','😯','😲','😳',
+    '🥺','🥹','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓',
+    '😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡',
+    '👹','👺','👻','👽','👾','🤖',
+    '😺','😸','😹','😻','😼','😽','🙀','😿','😾',
+    // ── Hands & gestures ──
+    ...T('👋'),...T('🤚'),...TS('🖐️'),...T('✋'),...T('🖖'),
+    ...T('👍'),...T('👎'),...T('👌'),...T('🤌'),...T('🤏'),
+    ...TS('✌️'),...T('🤞'),...T('🫰'),...T('🤟'),...T('🤘'),...T('🤙'),
+    ...T('👈'),...T('👉'),...T('👆'),...T('👇'),...TS('☝️'),...T('🫵'),
+    ...T('✊'),...T('👊'),...T('🤛'),...T('🤜'),
+    '🤝',...T('🙏'),...T('👏'),...T('🙌'),...T('🫶'),...T('👐'),...T('🤲'),
+    ...TS('✍️'),...T('💅'),...T('🤳'),...T('💪'),
+    ...T('🫱'),...T('🫲'),...T('🫳'),...T('🫴'),...T('🫷'),...T('🫸'),
+    ...T('🖕'),
+  ],
+  People: [
+    // ── Hands & gestures — all 6 skin tones ──
+    ...T('👋'),...T('🤚'),...TS('🖐️'),...T('✋'),...T('🖖'),
+    ...T('🫱'),...T('🫲'),...T('🫳'),...T('🫴'),...T('🫷'),...T('🫸'),
+    ...T('👌'),...T('🤌'),...T('🤏'),
+    ...TS('✌️'),...T('🤞'),...T('🫰'),...T('🤟'),...T('🤘'),...T('🤙'),
+    ...T('👈'),...T('👉'),...T('👆'),...T('🖕'),...T('👇'),...TS('☝️'),...T('🫵'),
+    ...T('👍'),...T('👎'),
+    ...T('✊'),...T('👊'),...T('🤛'),...T('🤜'),
+    '🤝',...T('🙏'),...T('👏'),...T('🙌'),...T('🫶'),...T('👐'),...T('🤲'),
+    ...TS('✍️'),...T('💅'),...T('🤳'),
+    // ── Body parts ──
+    ...T('💪'),'🦾','🦿',
+    ...T('🦵'),...T('🦶'),
+    ...T('👂'),...T('🦻'),...T('👃'),
+    '🫀','🫁','🧠','🦷','🦴','👀','👁️','👅','👄','🫦',
+    // ── People — all skin tones ──
+    ...T('👶'),...T('🧒'),...T('👦'),...T('👧'),
+    ...T('🧑'),...T('👱'),
+    ...T('👨'),...T('🧔'),
+    '🧔‍♂️','🧔‍♀️',
+    ...T('👩'),
+    ...SKIN_TONES.map(t => '👱'+t+'‍♂️'),
+    ...SKIN_TONES.map(t => '👱'+t+'‍♀️'),
+    ...T('🧓'),...T('👴'),...T('👵'),
+    // ── Hair styles ──
+    ...TZwj('🧑','🦰'),...TZwj('🧑','🦱'),...TZwj('🧑','🦳'),...TZwj('🧑','🦲'),
+    // ── Gestures with skin tones ──
+    ...TG('🙍'),...TG('🙎'),...TG('🙅'),...TG('🙆'),...TG('💁'),
+    ...TG('🙋'),...TG('🧏'),...TG('🙇'),...TG('🤦'),...TG('🤷'),
+    // ── Roles / jobs ──
+    ...TG('👮'),...TG('🕵️'),...TG('💂'),'🥷',
+    ...TG('👷'),...TG('🫅'),...T('🤴'),...T('👸'),
+    ...TG('👳'),...TG('👲'),
+    ...T('🧕'),...TG('🤵'),...TG('👰'),
+    ...T('🤰'),...T('🫃'),...T('🫄'),...T('🤱'),
+    ...T('👼'),
+    '🎅','🎅\u{1F3FB}','🎅\u{1F3FC}','🎅\u{1F3FD}','🎅\u{1F3FE}','🎅\u{1F3FF}',
+    '🤶','🤶\u{1F3FB}','🤶\u{1F3FC}','🤶\u{1F3FD}','🤶\u{1F3FE}','🤶\u{1F3FF}',
+    '🧑‍🎄',
+    // ── Fantasy ──
+    ...TG('🦸'),...TG('🦹'),
+    ...TG('🧙'),...TG('🧚'),...TG('🧛'),...TG('🧜'),...TG('🧝'),
+    ...G('🧞'),...G('🧟'),'🧌',
+    // ── Activities ──
+    ...TG('💆'),...TG('💇'),
+    ...TG('🚶'),...TG('🧍'),...TG('🧎'),
+    ...TG('🏃'),...T('💃'),...T('🕺'),'🕴️',
+    '👯','👯‍♂️','👯‍♀️',
+    ...TG('🧖'),...TG('🧗'),
+    // ── Profession ZWJ sequences (man+woman, all skin tones) ──
+    // Format: person + skin_tone + ZWJ + tool
+    ...['👨','👩'].flatMap(p => ['','🏻','🏼','🏽','🏾','🏿'].flatMap(t =>
+      ['⚕️','🎓','🏫','⚖️','🌾','🍳','🔧','🏭','💼','🔬','🎨','✈️','🚀','🚒'].map(j =>
+        p+t+'‍'+j
+      )
+    )),
+    ...['🏻','🏼','🏽','🏾','🏿'].flatMap(t => ['⚕️','🎓','🏫','⚖️','🌾','🍳','🔧','🏭','💼','🔬','🎨','✈️','🚀','🚒'].map(j => '🧑'+t+'‍'+j)),
+    // ── Couples / family ──
+    '👫','👬','👭','💏','💑','👪',
+    '👨‍👩‍👦','👨‍👩‍👧','👨‍👩‍👧‍👦','👨‍👨‍👦','👩‍👩‍👧',
+    '👤','👥','🫂','👣',
+  ],
+  Animals: [
+    // ── Mammals ──
+    '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐻‍❄️','🐨','🐯','🦁','🐮','🐷',
+    '🐗','🐴','🦄','🦌','🫎','🐎','🐂','🐃','🐄','🐏','🐑','🦙','🐐','🦘',
+    '🦬','🐪','🐫','🦒','🦣','🐘','🦛','🦏','🐁','🐀','🐿️','🦔',
+    '🐇','🦝','🦨','🦡','🦫','🦦','🦥','🧸',
+    '🐕','🐕‍🦺','🐩','🐈','🐈‍⬛','🐾',
+    '🦭',
+    // ── Birds ──
+    '🐓','🐔','🐧','🐦','🐦‍🔥','🐦‍⬛','🐤','🐣','🐥',
+    '🦆','🦅','🦉','🦇','🐺','🦃','🦤','🦚','🦜','🦢','🦩','🕊️',
+    '🪿',
+    // ── Reptiles & amphibians ──
+    '🐸','🐊','🐢','🐍','🦎','🦕','🦖',
+    // ── Sea life ──
+    '🐙','🦑','🦐','🦞','🦀','🦪','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊',
+    '🪼',
+    // ── Bugs ──
+    '🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪲','🦟','🦗','🪳','🕷️','🦂','🦠',
+    // ── Primates ──
+    '🐵','🙈','🙉','🙊','🐒','🦍','🦧',
+    // ── Fantasy ──
+    '🐉','🐲',
+    // ── Plants & nature ──
+    '🌵','🎄','🌲','🌳','🌴','🪵','🪾','🌱','🌿','☘️','🍀','🎍','🪴','🎋','🍃',
+    '🍂','🍁','🪺','🪹','🍄','🍄‍🟫','🌾','💐','🌷','🌹','🥀','🪷','🌺','🌸',
+    '🌼','🌻','🪻','🌱','🪸',
+    // ── Sky & weather ──
+    '🌞','🌝','🌛','🌜','🌚','🌕','🌖','🌗','🌘','🌑','🌒','🌓','🌔','🌙',
+    '🌟','⭐','🌠','💫','✨','⚡','🌈','☀️','🌤️','⛅','🌥️','☁️','🌦️','🌧️',
+    '⛈️','🌩️','🌨️','❄️','🌬️','💨','🌀','🌫️','🌊','💧','💦','☔','⛱️','🌡️',
+    '🌪️','🌈',
+  ],
+  Food: [
+    // ── Fruits ──
+    '🍎','🍐','🍊','🍋','🍋‍🟩','🍌','🍉','🍇','🍓','🫐','🍈','🍑','🥭','🍍','🥥',
+    '🥝','🍅','🫒',
+    // ── Vegetables ──
+    '🍆','🥑','🥦','🥬','🥒','🌶️','🫑','🧄','🧅','🥔','🍠','🌽','🥕','🫛',
+    // ── Pantry ──
+    '🫘','🌰','🥜','🫚','🧈','🧂','🍯','🫙',
+    // ── Bread & pastry ──
+    '🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳','🥞','🧇',
+    // ── Meat ──
+    '🥓','🥩','🍗','🍖','🥣',
+    // ── Fast food & meals ──
+    '🌭','🍔','🍟','🍕','🫓','🥙','🧆','🌮','🌯','🫔','🥗','🥘','🫕','🥫',
+    // ── Asian food ──
+    '🍝','🍜','🍲','🍛','🍣','🍱','🥟','🦪','🍤','🍙','🍘','🍥','🥮','🍢',
+    '🍡','🍧','🍨','🍦','🧁','🍰','🎂','🍮','🍭','🍬','🍫','🍿','🍩','🍪',
+    // ── Drinks ──
+    '🧃','🥤','🧋','☕','🫖','🍵','🧉','🍺','🍻','🥂','🍷','🥃','🍸','🍹',
+    '🍾','🧊',
+    // ── Utensils ──
+    '🥄','🍴','🍽️','🥢','🔪',
+  ],
+  Travel: [
+    // ── Road vehicles ──
+    '🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜',
+    '🚍','🏍️','🛵','🛺','🚲','🛴','🛹','🛼','🛞','🛡️',
+    // ── Road infrastructure ──
+    '⛽','🚨','🚥','🚦','🛑','🚧','🛤️','🛣️',
+    // ── Water transport ──
+    '⚓','🪝','⛵','🛶','🚤','🛳️','⛴️','🛥️','🚢',
+    // ── Air transport ──
+    '✈️','🛩️','🛫','🛬','🪂','💺','🚁','🚀','🛸','🛰️',
+    // ── Space & sky ──
+    '🪐','🌍','🌎','🌏','🗺️','🧭',
+    // ── Terrain ──
+    '🏔️','⛰️','🌋','🗻','🏕️','🏖️','🪨','🏜️','🏝️','🏞️',
+    // ── Buildings ──
+    '🏗️','🏘️','🏙️','🏚️','🏛️','🏟️','🏠','🏡','🏢','🏣','🏤','🏥',
+    '🏦','🏨','🏩','🏪','🏫','🏬','🏭','🏯','🏰','💒','🗼','🗽','⛪','🕌',
+    '🛕','🕍','⛩️','🕋','⛲','⛺','🛖','🌁','🌃','🌄','🌅','🌆','🌇','🌉','🌌',
+    // ── Train & rail ──
+    '🚂','🚃','🚄','🚅','🚆','🚇','🚈','🚉','🚊','🚝','🚞','🚋','🚟','🚠','🚡',
+    // ── Amusements ──
+    '🎠','🛝','🎡','🎢',
+  ],
+  Activities: [
+    // ── Ball sports ──
+    '⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🥏','🎱',
+    // ── Racket & stick sports ──
+    '🏓','🏸','🏒','🥍','🏑','🏏','🪃',
+    // ── Target sports ──
+    '🥅','⛳','🪁','🎯','🎣','🤿',
+    // ── Winter sports ──
+    '🎿','⛷️','🏂','🛷','🥌',
+    // ── Athletics (with skin tones) ──
+    '🎽',...TGS('🏋️'),...G('🤼'),...TGS('🤸'),
+    '🤺',...TGS('🤾'),...TGS('🏌️'),
+    ...TGS('🏄'),...TGS('🚵'),...TGS('🚴'),
+    ...TGS('🏊'),...TGS('🤽'),
+    ...TG('🧘'),...T('🏇'),...TGS('🧗'),
+    ...TGS('🏋️'),...TGS('⛷️'),
+    '🪀','🏆','🥇','🥈','🥉','🏅','🎖️',
+    // ── Arts & entertainment ──
+    '🎮','🕹️','🎲','♟️','🎭','🎨','🖼️','🎪','🤹','🎰',
+    // ── Music ──
+    '🎤','🎧','🎼','🎹','🥁','🪘','🎷','🎺','🪗','🎸','🪕','🎻','🪈','🪇',
+    // ── Media ──
+    '🎬','🎥','📽️','🎞️','📺','📻','🎙️','🎚️','🎛️',
+    // ── Celebration ──
+    '🎁','🎀','🎊','🎉','🎈','🎏','🎐','🎑','🎃','🎄','🎆','🎇','🧨','✨',
+    '🎋','🎍','🎎','🎗️','🎟️','🎫',
+    // ── Dance ──
+    '🩰','🕴️',
+  ],
+  Objects: [
+    // ── Clothing & accessories ──
+    '👓','🕶️','🥽','👔','👕','👖','🧣','🧤','🧥','🧦','👗','👘','🥻','🩱',
+    '👙','🩲','🩳','👚','👛','👜','👝','🎒','🛍️','🌂','☂️','☔',
+    '👒','🎩','🪖','⛑️','🧢','🪭','💍','💎','👑',
+    '👟','👠','👡','👢','👞','🥿','🩴',
+    // ── Personal care ──
+    '💄','💋','🪥','🪒','🧴','🧷','🧹','🧺','🧻','🧼','🪣','🪮','🧽','🚿','🛁',
+    '🪞','🪟','🛋️','🛏️','🚪','🪑',
+    // ── Household ──
+    '🔑','🗝️','🔨','🪓','⛏️','⚒️','🛠️','🪚','🔧','🪛','🔩','⚙️','🗜️',
+    '🧲','🪜','🪝','⛓️','⛓️‍💥','🔗','⚖️','🦯','🔒','🔓','🔏','🔐',
+    '🧯','🛒','🪤','🧸','🪆','🏺','🗿','🪄','🧿','🪅','🪩',
+    // ── Elements ──
+    '🔥','💧','❄️','⚡','🌊','💨','🌫️','💥','✨','🌟','⭐','🌈',
+    // ── Tech ──
+    '📱','📲','☎️','📞','📟','📠','🔋','🪫','🔌','💻','🖥️','🖨️',
+    '⌨️','🖱️','🖲️','💽','💾','💿','📀','🧮',
+    // ── Photo & video ──
+    '🎥','📷','📸','📹','📼','🔍','🔎',
+    // ── Light & time ──
+    '🕯️','💡','🔦','🏮','🪔','⌚','⏰','⏱️','⏲️','⏳','⌛','📡',
+    // ── Books & writing ──
+    '📔','📒','📕','📗','📘','📙','📚','📖','🔖','🏷️',
+    '✏️','✒️','🖋️','🖊️','📝','📁','📂','🗂️',
+    // ── Calendar & charts ──
+    '📅','📆','🗒️','🗓️','📇','📈','📉','📊','📋','📌','📍',
+    '📎','🖇️','📏','📐','✂️','🗃️','🗄️','🗑️',
+    // ── Mail ──
+    '✉️','📧','📨','📩','📤','📥','📦','📫','📪','📬','📭','📮','🗳️',
+    // ── Money ──
+    '💰','🪙','💴','💵','💶','💷','💸','💳',
+    // ── Medical ──
+    '🩺','💊','🩹','🩼','🩻','🩸','🧬','🧫','🧪','🔭','🔬',
+    // ── Weapons ──
+    '🗡️','⚔️','🔫','🛡️','🪃','🏹',
+    // ── Misc ──
+    '📿','🪬','🎀','🧵','🪡','🧶','🪢',
+  ],
+  Symbols: [
+    // ── Hearts ──
+    '❤️','🩷','🧡','💛','🩵','💚','💙','💜','🖤','🩶','🤍','🤎',
+    '💔','❤️‍🔥','❤️‍🩹','💕','💞','💓','💗','💖','💘','💝','💟','♥️','💥','💢','💦','💨','💫','💬','💭','🗯️',
+    // ── Religion & culture ──
+    '☮️','✝️','☪️','🕉️','✡️','🔯','🕎','☯️','☦️','🛐','🔱','⚜️',
+    // ── Zodiac ──
+    '⛎','♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓',
+    // ── Warning & prohibition ──
+    '❌','⭕','🛑','⛔','📛','🚫','💯','💢','♨️','🚷','🚯','🚳','🚱','🔞',
+    '📵','🚭','⚠️','🚸',
+    // ── Info & service ──
+    '❗','❕','❓','❔','‼️','⁉️','🔅','🔆','〽️','🔰','♻️','✅',
+    '🌐','💠','Ⓜ️','🌀','💤','🏧','🚾','♿','🅿️','🛗',
+    '🚹','🚺','🚼','⚧️','🏳️‍⚧️','🏳️‍🌈','🚻','🚮','🎦','📶','🈁','ℹ️',
+    // ── Letters & numbers ──
+    '🔤','🔡','🔠','🆖','🆗','🆙','🆒','🆕','🆓','🆚','🆔','🆑','🆘','🅰️','🅱️','🆎',
+    '0️⃣','1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟','🔢','#️⃣','*️⃣',
+    '🈶','🈚','🈸','🈺','🈷️','✴️','🆚','💮','🉐','㊙️','㊗️','🈴','🈵','🈹','🈲',
+    '🅰️','🅱️','🆎','🆑','🅾️',
+    // ── Playback controls ──
+    '⏏️','▶️','⏸️','⏹️','⏺️','⏭️','⏮️','⏩','⏪','⏫','⏬','◀️','🔼','🔽',
+    // ── Arrows ──
+    '➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↕️','↔️','↪️','↩️','⤴️','⤵️',
+    '🔀','🔁','🔂','🔄','🔃',
+    // ── Math & currency ──
+    '➕','➖','➗','✖️','♾️','💲','💱','™️','©️','®️',
+    // ── Misc symbols ──
+    '〰️','➰','➿','✔️','☑️','🔘','🔛','🔜','🔝','🔙','🔚',
+    // ── Geometric ──
+    '🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤',
+    '🔺','🔻','🔸','🔹','🔶','🔷','🔳','🔲','▪️','▫️','◾','◽','◼️','◻️',
+    '🟥','🟧','🟨','🟩','🟦','🟪','⬛','⬜','🟫',
+    // ── Other ──
+    '🔉','🔊','🔇','🔈','📢','📣','🔔','🔕','🎵','🎶','💬','💭','🗯️','💤','♻️',
+  ],
+  Flags: [
+    // ── Special flags ──
+    '🏁','🚩','🎌','🏴','🏳️','🏳️‍🌈','🏳️‍⚧️','🏴‍☠️',
+    // ── Subdivision flags ──
+    '🏴󠁧󠁢󠁥󠁮󠁧󠁿','🏴󠁧󠁢󠁳󠁣󠁴󠁿','🏴󠁧󠁢󠁷󠁬󠁳󠁿',
+    // ── Country flags ──
+    '🇦🇨','🇦🇩','🇦🇪','🇦🇫','🇦🇬','🇦🇮','🇦🇱','🇦🇲','🇦🇴','🇦🇶','🇦🇷','🇦🇸','🇦🇹','🇦🇺','🇦🇼','🇦🇽','🇦🇿',
+    '🇧🇦','🇧🇧','🇧🇩','🇧🇪','🇧🇫','🇧🇬','🇧🇭','🇧🇮','🇧🇯','🇧🇱','🇧🇲','🇧🇳','🇧🇴','🇧🇶','🇧🇷','🇧🇸','🇧🇹','🇧🇻','🇧🇼','🇧🇾','🇧🇿',
+    '🇨🇦','🇨🇨','🇨🇩','🇨🇫','🇨🇬','🇨🇭','🇨🇮','🇨🇰','🇨🇱','🇨🇲','🇨🇳','🇨🇴','🇨🇵','🇨🇷','🇨🇺','🇨🇻','🇨🇼','🇨🇽','🇨🇾','🇨🇿',
+    '🇩🇪','🇩🇬','🇩🇯','🇩🇰','🇩🇲','🇩🇴','🇩🇿',
+    '🇪🇦','🇪🇨','🇪🇪','🇪🇬','🇪🇭','🇪🇷','🇪🇸','🇪🇹','🇪🇺',
+    '🇫🇮','🇫🇯','🇫🇰','🇫🇲','🇫🇴','🇫🇷',
+    '🇬🇦','🇬🇧','🇬🇩','🇬🇪','🇬🇫','🇬🇬','🇬🇭','🇬🇮','🇬🇱','🇬🇲','🇬🇳','🇬🇵','🇬🇶','🇬🇷','🇬🇸','🇬🇹','🇬🇺','🇬🇼','🇬🇾',
+    '🇭🇰','🇭🇲','🇭🇳','🇭🇷','🇭🇹','🇭🇺',
+    '🇮🇨','🇮🇩','🇮🇪','🇮🇱','🇮🇲','🇮🇳','🇮🇴','🇮🇶','🇮🇷','🇮🇸','🇮🇹',
+    '🇯🇪','🇯🇲','🇯🇴','🇯🇵',
+    '🇰🇪','🇰🇬','🇰🇭','🇰🇮','🇰🇲','🇰🇳','🇰🇵','🇰🇷','🇰🇼','🇰🇾','🇰🇿',
+    '🇱🇦','🇱🇧','🇱🇨','🇱🇮','🇱🇰','🇱🇷','🇱🇸','🇱🇹','🇱🇺','🇱🇻','🇱🇾',
+    '🇲🇦','🇲🇨','🇲🇩','🇲🇪','🇲🇫','🇲🇬','🇲🇭','🇲🇰','🇲🇱','🇲🇲','🇲🇳','🇲🇴','🇲🇵','🇲🇶','🇲🇷','🇲🇸','🇲🇹','🇲🇺','🇲🇻','🇲🇼','🇲🇽','🇲🇾','🇲🇿',
+    '🇳🇦','🇳🇨','🇳🇪','🇳🇫','🇳🇬','🇳🇮','🇳🇱','🇳🇴','🇳🇵','🇳🇷','🇳🇺','🇳🇿',
+    '🇴🇲',
+    '🇵🇦','🇵🇪','🇵🇫','🇵🇬','🇵🇭','🇵🇰','🇵🇱','🇵🇲','🇵🇳','🇵🇷','🇵🇸','🇵🇹','🇵🇼','🇵🇾',
+    '🇶🇦',
+    '🇷🇪','🇷🇴','🇷🇸','🇷🇺','🇷🇼',
+    '🇸🇦','🇸🇧','🇸🇨','🇸🇩','🇸🇪','🇸🇬','🇸🇭','🇸🇮','🇸🇯','🇸🇰','🇸🇱','🇸🇲','🇸🇳','🇸🇴','🇸🇷','🇸🇸','🇸🇹','🇸🇻','🇸🇽','🇸🇾','🇸🇿',
+    '🇹🇦','🇹🇨','🇹🇩','🇹🇫','🇹🇬','🇹🇭','🇹🇯','🇹🇰','🇹🇱','🇹🇲','🇹🇳','🇹🇴','🇹🇷','🇹🇹','🇹🇻','🇹🇼','🇹🇿',
+    '🇺🇦','🇺🇬','🇺🇲','🇺🇳','🇺🇸','🇺🇾','🇺🇿',
+    '🇻🇦','🇻🇨','🇻🇪','🇻🇬','🇻🇮','🇻🇳','🇻🇺',
+    '🇼🇫','🇼🇸',
+    '🇽🇰',
+    '🇾🇪','🇾🇹',
+    '🇿🇦','🇿🇲','🇿🇼',
+  ],
+};
+
+EMOJI_CATS.Symbols.push(...EMOJI_CATS.Flags);
+delete EMOJI_CATS.Flags;
+
+const DEFAULT_FREQUENT = ['😀','😂','🥰','😎','🤩','🥹','😭','💀','👀','🫶',
+  '👍','👏','🙌','✊','🤜','🤛','✌️','🤞','🙏','💪',
+  '❤️','🔥','✨','🎉','🌈','⭐','🌸','🍕','🐶','🦋'];
+const FREQ_KEY = 'naman-emoji-freq';
+function loadFreq() { try { return JSON.parse(localStorage.getItem(FREQ_KEY)) || {}; } catch { return {}; } }
+function bumpFreq(ch) {
+  const f = loadFreq();
+  f[ch] = (f[ch] || 0) + 1;
+  try { localStorage.setItem(FREQ_KEY, JSON.stringify(f)); } catch {}
+}
+function frequentList() {
+  const f = loadFreq();
+  const used = Object.keys(f).sort((a, b) => f[b] - f[a]);
+  return [...new Set([...used, ...DEFAULT_FREQUENT])].slice(0, 40);
 }
 
-function drawVideoCover(vctx, w, h) {
-  const vw = bgVideo.videoWidth  || w;
-  const vh = bgVideo.videoHeight || h;
-  const scale = Math.max(w / vw, h / vh);
-  const dw = vw * scale, dh = vh * scale;
-  vctx.drawImage(bgVideo, (w - dw) / 2, (h - dh) / 2, dw, dh);
+const emojiGrid = document.getElementById('emoji-grid');
+const catsEl    = document.getElementById('emoji-cats');
+const CATS = ['Frequent', ...Object.keys(EMOJI_CATS)];
+let currentCat = 'Frequent';
+
+CATS.forEach(cat => {
+  const b = document.createElement('button');
+  b.className = 'emoji-cat' + (cat === currentCat ? ' active' : '');
+  b.textContent = cat;
+  b.addEventListener('click', () => {
+    catsEl.querySelectorAll('.emoji-cat').forEach(c => c.classList.toggle('active', c === b));
+    buildPicker(cat);
+  });
+  catsEl.appendChild(b);
+});
+
+function buildPicker(cat) {
+  currentCat = cat;
+  const list = cat === 'Frequent' ? frequentList() : EMOJI_CATS[cat];
+  emojiGrid.innerHTML = '';
+  list.forEach(ch => {
+    const span = document.createElement('span');
+    span.className = 'emoji-item';
+    span.textContent = ch;
+    span.addEventListener('mousedown', e => startPickerDrag(e, ch));
+    emojiGrid.appendChild(span);
+  });
+  emojiGrid.scrollTop = 0;
+}
+buildPicker('Frequent');
+
+// ════════════════════════════════════════════════════════
+//  EMOJI STATE
+// ════════════════════════════════════════════════════════
+let placedEmojis = [];
+let selectedEmoji = null;
+let zCounter = 10;
+const emojiUndo = [];
+
+const snapshotEmojis = () => placedEmojis.map(d => ({
+  char: d.char, x: d.x, y: d.y, rotation: d.rotation, scale: d.scale, flipped: d.flipped, z: d.z
+}));
+function saveEmojiUndo() {
+  emojiUndo.push(snapshotEmojis());
+  if (emojiUndo.length > 40) emojiUndo.shift();
 }
 
-// ════════════════════════════════════════════════════════
-//  CAPTURE — full visual: nav bars + clip content
-// ════════════════════════════════════════════════════════
-async function captureDrawing() {
-  const dpr    = window.devicePixelRatio || 1;
-  const fullW  = window.innerWidth;
-  const fullH  = window.innerHeight;
-  const clipX  = clip.offsetLeft  || 15;
-  const clipY  = clip.offsetTop   || 28;
-  const cW     = clip.offsetWidth  || (fullW - 30);
-  const cH     = clip.offsetHeight || (fullH - 56);
-  const outW   = Math.round(fullW * dpr);
-  const outH   = Math.round(fullH * dpr);
-  const cWpx   = Math.round(cW   * dpr);
-  const cHpx   = Math.round(cH   * dpr);
-  const clipXpx = Math.round(clipX * dpr);
-  const clipYpx = Math.round(clipY * dpr);
+function placeEmoji(char, x, y, opts = {}) {
+  const data = { char, x, y, rotation: 0, scale: 1, flipped: false, z: ++zCounter, el: null };
+  const el = document.createElement('div');
+  el.className = 'placed-emoji';
+  el.textContent = char;
+  const rHandle = document.createElement('div');
+  rHandle.className = 'emoji-rotate-handle';
+  const sHandle = document.createElement('div');
+  sHandle.className = 'emoji-scale-handle';
+  el.append(rHandle, sHandle);
+  data.el = el;
+  stage.appendChild(el);
+  placedEmojis.push(data);
+  updateTransform(data);
+  updatePrompt();
+  if (!opts.silent) selectEmoji(data);
 
-  // Snapshot strokes NOW (synchronous)
-  const strokesSnap = document.createElement('canvas');
-  strokesSnap.width  = drawCanvas.width  || cW;
-  strokesSnap.height = drawCanvas.height || cH;
-  if (strokesSnap.width > 0 && strokesSnap.height > 0) {
-    try { strokesSnap.getContext('2d').drawImage(drawCanvas, 0, 0); } catch (_) {}
+  el.addEventListener('mousedown', e => {
+    if (e.target === rHandle) startRotate(e, data);
+    else if (e.target === sHandle) startScale(e, data);
+    else startMove(e, data);
+  });
+
+  const tooltip = document.getElementById('emoji-tooltip');
+  const showTip = (handle, label) => {
+    const r = handle.getBoundingClientRect();
+    const cr = clip.getBoundingClientRect();
+    tooltip.textContent = label;
+    tooltip.style.left = (r.left + r.width / 2 - cr.left) + 'px';
+    tooltip.style.top  = (r.top - cr.top - 4) + 'px';
+    tooltip.style.display = 'block';
+  };
+  rHandle.addEventListener('mouseenter', () => showTip(rHandle, 'Rotate'));
+  sHandle.addEventListener('mouseenter', () => showTip(sHandle, 'Scale'));
+  rHandle.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+  sHandle.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+  // Double-click flips; triple-click deletes
+  let clickCount = 0, clickTimer;
+  el.addEventListener('click', () => {
+    clickCount++;
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => { clickCount = 0; }, 400);
+    if (clickCount === 2) { data.flipped = !data.flipped; updateTransform(data); }
+    if (clickCount >= 3) { clickCount = 0; saveEmojiUndo(); removeEmoji(data); }
+  });
+  return data;
+}
+
+function restoreEmojis(list) {
+  placedEmojis.forEach(d => d.el.remove());
+  placedEmojis = [];
+  selectedEmoji = null;
+  list.forEach(s => {
+    const d = placeEmoji(s.char, s.x, s.y, { silent: true });
+    Object.assign(d, { rotation: s.rotation, scale: s.scale, flipped: s.flipped, z: s.z });
+    updateTransform(d);
+  });
+  updatePrompt();
+}
+
+function updateTransform(d) {
+  d.el.style.zIndex = d.z;
+  d.el.style.left = d.x + 'px';
+  d.el.style.top  = d.y + 'px';
+  d.el.style.fontSize = (64 * d.scale) + 'px';
+  d.el.style.transform = `translate(-50%,-50%) rotate(${d.rotation}deg)${d.flipped ? ' scaleX(-1)' : ''}`;
+}
+function selectEmoji(d) {
+  if (selectedEmoji && selectedEmoji !== d) selectedEmoji.el.classList.remove('selected');
+  selectedEmoji = d;
+  if (d) { d.el.classList.add('selected'); d.z = ++zCounter; updateTransform(d); }
+}
+function removeEmoji(d) {
+  d.el.remove();
+  placedEmojis = placedEmojis.filter(x => x !== d);
+  if (selectedEmoji === d) selectedEmoji = null;
+  updatePrompt();
+}
+
+stage.addEventListener('mousedown', e => { if (e.target === stage) selectEmoji(null); });
+
+// ── Drag from picker (a click drops it in the open area) ──
+const dragGhost = document.getElementById('drag-ghost');
+let pickerDrag = null;
+
+function startPickerDrag(e, char) {
+  e.preventDefault();
+  pickerDrag = { char, x0: e.clientX, y0: e.clientY };
+  dragGhost.textContent = char;
+  dragGhost.style.left = e.clientX + 'px';
+  dragGhost.style.top  = e.clientY + 'px';
+  dragGhost.classList.remove('over-stage');
+  dragGhost.style.display = 'block';
+}
+function overUI(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return !el || !el.closest('#clip') || !!el.closest(UI_SELECTOR);
+}
+document.addEventListener('mousemove', e => {
+  if (!pickerDrag) return;
+  dragGhost.style.left = e.clientX + 'px';
+  dragGhost.style.top  = e.clientY + 'px';
+  dragGhost.style.display = 'none';
+  dragGhost.classList.toggle('over-stage', !overUI(e.clientX, e.clientY));
+  dragGhost.style.display = 'block';
+});
+document.addEventListener('mouseup', e => {
+  if (!pickerDrag) return;
+  const { char, x0, y0 } = pickerDrag;
+  pickerDrag = null;
+  dragGhost.style.display = 'none';
+  const cr = clip.getBoundingClientRect();
+  if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) {
+    const freeW = cr.width - card.offsetWidth - 40;
+    saveEmojiUndo();
+    placeEmoji(char, freeW / 2 + (Math.random() - 0.5) * 60, cr.height * 0.4 + (Math.random() - 0.5) * 60);
+    bumpFreq(char);
+  } else if (!overUI(e.clientX, e.clientY)) {
+    saveEmojiUndo();
+    placeEmoji(char, e.clientX - cr.left, e.clientY - cr.top);
+    bumpFreq(char);
   }
+});
 
-  // Snapshot camera video if in camera mode
-  let videoSnap = null;
-  if (bgMode === 'camera') {
-    const videoRaw = document.createElement('canvas');
-    videoRaw.width = cWpx; videoRaw.height = cHpx;
-    if (bgVideo.readyState >= 2) {
-      drawVideoCover(videoRaw.getContext('2d'), cWpx, cHpx);
-    } else {
-      videoRaw.getContext('2d').fillStyle = '#000';
-      videoRaw.getContext('2d').fillRect(0, 0, cWpx, cHpx);
-    }
-    // Mirror to match live preview
-    videoSnap = document.createElement('canvas');
-    videoSnap.width = cWpx; videoSnap.height = cHpx;
-    const vsc = videoSnap.getContext('2d');
-    vsc.translate(cWpx, 0);
-    vsc.scale(-1, 1);
-    vsc.drawImage(videoRaw, 0, 0);
-  }
-
-  // Panel bounds (computed before async)
-  const colorBarWrap = document.getElementById('color-bar-wrap');
-  const controlsWrap = document.getElementById('controls-wrap');
-  const modeTabs     = document.getElementById('mode-tabs');
-  const clipBCR = clip.getBoundingClientRect();
-  const cardBCR = card.getBoundingClientRect();
-  const barBCR  = colorBarWrap.getBoundingClientRect();
-  const ctrlBCR = controlsWrap ? controlsWrap.getBoundingClientRect() : null;
-  const tabsBCR = modeTabs ? modeTabs.getBoundingClientRect() : null;
-
-  function toPx(bcr) {
-    return {
-      l: clipXpx + Math.round((bcr.left - clipBCR.left) * dpr),
-      t: clipYpx + Math.round((bcr.top  - clipBCR.top)  * dpr),
-      w: Math.round(bcr.width  * dpr),
-      h: Math.round(bcr.height * dpr),
-    };
-  }
-  const cardPx = toPx(cardBCR);
-  const barPx  = toPx(barBCR);
-  const ctrlPx = ctrlBCR ? toPx(ctrlBCR) : null;
-  const tabsPx = tabsBCR ? toPx(tabsBCR) : null;
-
-  let uiLayer = null, cardLayer = null, barLayer = null, ctrlLayer = null, tabsLayer = null;
-  try {
-    [uiLayer, cardLayer, barLayer, ctrlLayer, tabsLayer] = await Promise.all([
-      Promise.race([
-        html2canvas(document.body, {
-          useCORS: true, allowTaint: false, scale: dpr, logging: false,
-          backgroundColor: null, windowWidth: fullW, windowHeight: fullH,
-          scrollX: 0, scrollY: 0,
-          ignoreElements: el => el.id === 'bg-video' || el.id === 'bg-canvas' || el.id === 'draw-canvas',
-          onclone(doc) {
-            doc.documentElement.style.background = 'transparent';
-            doc.body.style.background = 'transparent';
-            const c = doc.getElementById('clip');
-            if (c) { c.style.background = 'transparent'; c.style.backgroundColor = 'transparent'; }
-            // Hide glass panels — drawn separately
-            const ac = doc.getElementById('about-card');
-            if (ac) ac.style.visibility = 'hidden';
-            const cb = doc.getElementById('color-bar-wrap');
-            if (cb) cb.style.visibility = 'hidden';
-            const lo = doc.getElementById('load-overlay');
-            if (lo) lo.remove();
-          },
-        }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000)),
-      ]),
-      Promise.race([
-        html2canvas(card, { useCORS: true, allowTaint: false, scale: dpr, logging: false, backgroundColor: null,
-          onclone(doc) {
-            if (bgMode === 'camera') {
-              const sc = doc.getElementById('sec-camera');
-              if (sc) sc.style.display = 'none';
-            }
-          }
-        }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
-      ]),
-      Promise.race([
-        html2canvas(colorBarWrap, { useCORS: true, allowTaint: false, scale: dpr, logging: false, backgroundColor: null }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
-      ]),
-      controlsWrap ? Promise.race([
-        html2canvas(controlsWrap, { useCORS: true, allowTaint: false, scale: dpr, logging: false, backgroundColor: null }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
-      ]) : Promise.resolve(null),
-      modeTabs ? Promise.race([
-        html2canvas(modeTabs, { useCORS: true, allowTaint: false, scale: dpr, logging: false, backgroundColor: null }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
-      ]) : Promise.resolve(null),
-    ]);
-  } catch (err) {
-    console.warn('html2canvas failed:', err);
-  }
-
-  const out  = document.createElement('canvas');
-  out.width  = outW;
-  out.height = outH;
-  const octx = out.getContext('2d');
-
-  // Capture party color now (body bg animates, grab current value)
-  const isParty   = document.body.classList.contains('party');
-  const partyColor = isParty ? _partyColor : null;
-
-  // Layer 1: grey frame base
-  octx.fillStyle = '#D9D9D9';
-  octx.fillRect(0, 0, outW, outH);
-
-  // Layer 2: clip background
-  if (bgMode === 'camera' && videoSnap && !isParty) {
-    octx.drawImage(videoSnap, clipXpx, clipYpx);
+// ── Move / rotate / scale ──
+let interaction = null;
+function startMove(e, d) {
+  e.preventDefault(); e.stopPropagation();
+  saveEmojiUndo();
+  selectEmoji(d);
+  interaction = { type: 'move', d, sx: e.clientX, sy: e.clientY, ox: d.x, oy: d.y };
+}
+function startRotate(e, d) {
+  e.preventDefault(); e.stopPropagation();
+  saveEmojiUndo();
+  const cr = clip.getBoundingClientRect();
+  interaction = { type: 'rotate', d, cr, a0: Math.atan2(e.clientY - cr.top - d.y, e.clientX - cr.left - d.x) * 180 / Math.PI, r0: d.rotation };
+}
+function startScale(e, d) {
+  e.preventDefault(); e.stopPropagation();
+  saveEmojiUndo();
+  const cr = clip.getBoundingClientRect();
+  interaction = { type: 'scale', d, cr, dist0: Math.hypot(e.clientX - cr.left - d.x, e.clientY - cr.top - d.y), s0: d.scale };
+}
+document.addEventListener('mousemove', e => {
+  if (!interaction) return;
+  const { type, d, cr } = interaction;
+  if (type === 'move') {
+    d.x = interaction.ox + e.clientX - interaction.sx;
+    d.y = interaction.oy + e.clientY - interaction.sy;
+  } else if (type === 'rotate') {
+    const a = Math.atan2(e.clientY - cr.top - d.y, e.clientX - cr.left - d.x) * 180 / Math.PI;
+    d.rotation = interaction.r0 + a - interaction.a0;
   } else {
-    // Base fill: party color, bg color, or white
-    if (isParty && partyColor) {
-      octx.fillStyle = partyColor;
-    } else if (bgMode === 'color' && bgColor) {
-      octx.fillStyle = bgColor;
-    } else {
-      octx.fillStyle = '#ffffff';
-    }
-    octx.fillRect(clipXpx, clipYpx, cWpx, cHpx);
-    // Draw illustration on top if in drawing mode
-    if ((bgMode === 'drawing1' || bgMode === 'drawing2') && bgCanvas.width > 0) {
-      octx.drawImage(bgCanvas, clipXpx, clipYpx, cWpx, cHpx);
-    }
+    const dist = Math.hypot(e.clientX - cr.left - d.x, e.clientY - cr.top - d.y);
+    d.scale = Math.max(0.1, Math.min(10, interaction.s0 * dist / Math.max(interaction.dist0, 1)));
+  }
+  updateTransform(d);
+});
+document.addEventListener('mouseup', () => { interaction = null; });
+
+// ── Trackpad pinch/rotate + wheel scale ──
+let gesture = null;
+document.addEventListener('gesturestart', e => {
+  e.preventDefault();
+  if (selectedEmoji) { saveEmojiUndo(); gesture = { d: selectedEmoji, r0: selectedEmoji.rotation, s0: selectedEmoji.scale }; }
+});
+document.addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if (!gesture) return;
+  gesture.d.rotation = gesture.r0 + e.rotation;
+  gesture.d.scale = Math.max(0.1, Math.min(10, gesture.s0 * e.scale));
+  updateTransform(gesture.d);
+});
+document.addEventListener('gestureend', e => { e.preventDefault(); gesture = null; });
+stage.addEventListener('wheel', e => {
+  if (!selectedEmoji) return;
+  e.preventDefault();
+  selectedEmoji.scale = Math.max(0.1, Math.min(10, selectedEmoji.scale * (e.deltaY > 0 ? 0.93 : 1.07)));
+  updateTransform(selectedEmoji);
+}, { passive: false });
+
+// ════════════════════════════════════════════════════════
+//  UNDO / CLEAR
+// ════════════════════════════════════════════════════════
+function undo() {
+  if (mode === 'canvas') {
+    if (!canvasUndo.length) return;
+    ctx.putImageData(canvasUndo.pop(), 0, 0);
+    drawn = canvasUndo.length > 0;
+  } else {
+    if (!emojiUndo.length) return;
+    restoreEmojis(emojiUndo.pop());
+  }
+  updatePrompt();
+}
+function clearAll() {
+  ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  canvasUndo.length = 0;
+  drawn = false;
+  emojiUndo.length = 0;
+  restoreEmojis([]);
+}
+
+// ════════════════════════════════════════════════════════
+//  KEYBOARD
+// ════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.key === '[') brushRadius = Math.max(1, brushRadius - 1);
+  if (e.key === ']') brushRadius = Math.min(100, brushRadius + 1);
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedEmoji) {
+    e.preventDefault(); saveEmojiUndo(); removeEmoji(selectedEmoji);
+  }
+});
+
+// ════════════════════════════════════════════════════════
+//  CAMERA
+// ════════════════════════════════════════════════════════
+const camBtn = document.getElementById('cam-btn');
+let camStream = null;
+
+async function toggleCamera() {
+  if (camStream) { stopCamera(); return; }
+  camBtn.classList.add('active');
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    bgVideo.srcObject = camStream;
+    bgVideo.style.display = 'block';
+    bgVideo.addEventListener('playing', () => {
+      bgVideo.style.opacity = '1';
+      bgVideo.style.filter = 'blur(0px)';
+    }, { once: true });
+  } catch {
+    camStream = null;
+    camBtn.classList.remove('active');
+    camBtn.dataset.status = 'Camera unavailable';
+  }
+}
+function stopCamera() {
+  camStream.getTracks().forEach(t => t.stop());
+  camStream = null;
+  camBtn.classList.remove('active');
+  bgVideo.style.opacity = '0';
+  bgVideo.style.filter = 'blur(28px)';
+  setTimeout(() => { if (!camStream) { bgVideo.srcObject = null; bgVideo.style.display = 'none'; } }, 500);
+}
+
+// ════════════════════════════════════════════════════════
+//  CAPTURE — composites frame + background + drawing + emojis
+// ════════════════════════════════════════════════════════
+async function capture() {
+  await document.fonts.ready;
+  const dpr = window.devicePixelRatio || 1;
+  const W = window.innerWidth, H = window.innerHeight;
+  const out = document.createElement('canvas');
+  out.width = Math.round(W * dpr); out.height = Math.round(H * dpr);
+  const o = out.getContext('2d');
+  o.scale(dpr, dpr);
+
+  o.fillStyle = getComputedStyle(document.getElementById('nav')).backgroundColor;
+  o.fillRect(0, 0, W, H);
+
+  const r = clip.getBoundingClientRect();
+  o.save();
+  o.beginPath(); o.rect(r.left, r.top, r.width, r.height); o.clip();
+  o.fillStyle = getComputedStyle(clip).backgroundColor;
+  o.fillRect(r.left, r.top, r.width, r.height);
+
+  if (camStream && bgVideo.readyState >= 2) {
+    const vw = bgVideo.videoWidth, vh = bgVideo.videoHeight;
+    const s = Math.max(r.width / vw, r.height / vh);
+    o.save();
+    o.translate(r.left + r.width, r.top);
+    o.scale(-1, 1);
+    o.drawImage(bgVideo, (r.width - vw * s) / 2, (r.height - vh * s) / 2, vw * s, vh * s);
+    o.restore();
   }
 
-  // Layer 3: strokes early pass — so glass blur includes them
-  if (strokesSnap.width > 0 && strokesSnap.height > 0) {
-    octx.drawImage(strokesSnap, clipXpx, clipYpx, cWpx, cHpx);
-  }
+  o.drawImage(drawCanvas, r.left, r.top, r.width, r.height);
 
-  // Layer 4: UI chrome — nav, footer, controls, mode tabs (clip area transparent, glass panels hidden)
-  if (uiLayer) octx.drawImage(uiLayer, 0, 0);
+  [...placedEmojis].sort((a, b) => a.z - b.z).forEach(d => {
+    o.save();
+    o.translate(r.left + d.x, r.top + d.y);
+    o.rotate(d.rotation * Math.PI / 180);
+    if (d.flipped) o.scale(-1, 1);
+    o.font = `${64 * d.scale}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    o.textAlign = 'center';
+    o.textBaseline = 'middle';
+    o.fillText(d.char, 0, 0);
+    o.restore();
+  });
+  o.restore();
 
-  function applyGlass(px) {
-    const { l, t, w, h } = px;
-    if (w <= 0 || h <= 0) return;
-    const snap = document.createElement('canvas');
-    snap.width = w; snap.height = h;
-    snap.getContext('2d').drawImage(out, l, t, w, h, 0, 0, w, h);
-    const blurred = document.createElement('canvas');
-    blurred.width = w; blurred.height = h;
-    const bctx = blurred.getContext('2d');
-    bctx.filter = 'blur(12px) saturate(140%)';
-    bctx.drawImage(snap, 0, 0);
-    bctx.filter = 'none';
-    octx.drawImage(blurred, l, t);
-  }
-
-  // Layer 4: glass sim for about-card
-  applyGlass(cardPx);
-
-  // Layer 5: glass sim for color-bar-wrap
-  applyGlass(barPx);
-
-  // Layer 6: card text/borders on top of glass sim
-  if (cardLayer) {
-    octx.save();
-    octx.beginPath();
-    octx.rect(cardPx.l, cardPx.t, cardPx.w, cardPx.h);
-    octx.clip();
-    octx.drawImage(cardLayer, cardPx.l, cardPx.t);
-    octx.restore();
-  }
-
-  // Layer 7: color bar on top of glass sim
-  if (barLayer) {
-    octx.save();
-    octx.beginPath();
-    octx.rect(barPx.l, barPx.t, barPx.w, barPx.h);
-    octx.clip();
-    octx.drawImage(barLayer, barPx.l, barPx.t);
-    octx.restore();
-  }
-
-  // Layer 8: strokes drawn LAST — evenodd excludes both panels
-  if (strokesSnap.width > 0 && strokesSnap.height > 0) {
-    octx.save();
-    octx.beginPath();
-    octx.rect(clipXpx, clipYpx, cWpx, cHpx);
-    octx.rect(cardPx.l, cardPx.t, cardPx.w, cardPx.h);
-    octx.rect(barPx.l,  barPx.t,  barPx.w,  barPx.h);
-    octx.clip('evenodd');
-    octx.drawImage(strokesSnap, clipXpx, clipYpx, cWpx, cHpx);
-    octx.restore();
-  }
+  o.fillStyle = '#1a1a1a';
+  o.textBaseline = 'middle';
+  o.font = '12px ABCDiatype, Arial, sans-serif';
+  o.textAlign = 'left';  o.fillText('Work', 15, 14);
+  o.textAlign = 'right'; o.fillText('About', W - 15, 14);
+  o.textAlign = 'center';
+  o.fillText('© 2026 All Rights Reserved', W / 2, H - 14);
+  o.font = '14px ABCDiatype, Arial, sans-serif';
+  o.fillText('Naman Nanda', W / 2, 14);
 
   const a = document.createElement('a');
   a.download = 'naman-nanda.png';
@@ -1323,73 +1310,53 @@ async function captureDrawing() {
 }
 
 // ════════════════════════════════════════════════════════
-//  MODE TOGGLE — Canvas ↔ Emoji Collage
+//  PARTY MODE
 // ════════════════════════════════════════════════════════
-let currentMode = 'canvas';
-
-function setMode(mode) {
-  if (mode === currentMode) return;
-  currentMode = mode;
-  document.getElementById('tab-canvas').classList.toggle('active', mode === 'canvas');
-  document.getElementById('tab-emoji').classList.toggle('active', mode === 'emoji');
-  if (mode === 'emoji') {
-    clip.classList.add('emoji-mode');
-    drawCanvas.style.pointerEvents = 'none';
-  } else {
-    clip.classList.remove('emoji-mode');
-    drawCanvas.style.pointerEvents = 'none';
-    updateCursor();
-  }
-}
-
-// ── Party mode ──
-let _setParty;
-let _partyColor = '';
 (function() {
   const KEY = 'naman-party';
   const BANNED = [[160, 220]];
-  let lastH = -1, _interval = null;
+  let lastH = -1, interval = null;
   function nextPastel() {
     let h;
     do { h = Math.floor(Math.random() * 360); }
-    while (Math.abs(h - lastH) < 40 || BANNED.some(([a,b]) => h >= a && h <= b));
+    while (Math.abs(h - lastH) < 40 || BANNED.some(([a, b]) => h >= a && h <= b));
     lastH = h;
     return `hsl(${h},${35 + Math.floor(Math.random() * 20)}%,${62 + Math.floor(Math.random() * 10)}%)`;
   }
+  const strips = ['bl', 'br', 'nav', 'footer'].map(id => document.getElementById(id));
   function setParty(on) {
     document.body.classList.toggle('party', on);
     localStorage.setItem(KEY, on ? '1' : '0');
+    clearInterval(interval); interval = null;
     if (on) {
-      const applyColor = () => { _partyColor = nextPastel(); ['bl','br','nav','footer'].forEach(id => { const el = document.getElementById(id); if (el) el.style.backgroundColor = _partyColor; }); };
-      applyColor();
-      _interval = setInterval(applyColor, 2000);
+      const apply = () => { const c = nextPastel(); strips.forEach(el => { el.style.backgroundColor = c; }); };
+      apply();
+      interval = setInterval(apply, 2000);
     } else {
-      clearInterval(_interval); _interval = null;
-      _partyColor = '';
-      ['bl','br','nav','footer'].forEach(id => { const el = document.getElementById(id); if (el) el.style.backgroundColor = ''; });
+      strips.forEach(el => { el.style.backgroundColor = ''; });
     }
   }
-  _setParty = setParty;
-  if (localStorage.getItem(KEY) === '1') { setParty(true); }
+  if (localStorage.getItem(KEY) === '1') setParty(true);
   document.getElementById('party-toggle').addEventListener('click', () => setParty(!document.body.classList.contains('party')));
 })();
-</script>
-<script>
-window.STATUS_HINTS = [
-  { selector: '#party-toggle', label: 'Party Mode', animate: true },
-  { selector: '#cam-placeholder', label: 'Click & Allow Camera Access' }
-];
-</script>
-<script>
+
+// ════════════════════════════════════════════════════════
+//  GLASS CURSOR
+// ════════════════════════════════════════════════════════
 (function() {
   const gc = document.getElementById('glass-cursor');
-  document.addEventListener('mousemove', function(e) {
+  document.addEventListener('mousemove', e => {
     gc.style.left = e.clientX + 'px';
     gc.style.top  = e.clientY + 'px';
     gc.style.display = 'block';
   });
-  document.addEventListener('mouseleave', function() { gc.style.display = 'none'; });
+  document.addEventListener('mouseleave', () => { gc.style.display = 'none'; });
 })();
+</script>
+<script>
+window.STATUS_HINTS = [
+  { selector: '#party-toggle', label: 'Party Mode', animate: true }
+];
 </script>
 <script src="./status.js"></script>
 </body>
