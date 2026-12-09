@@ -43,9 +43,10 @@ body * { cursor: none !important; }
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  transform: translate(-50%,-50%);
-  display: none;
+  opacity: 0; transform: translate(-50%,-50%) scale(0.4);
+  transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.4,0,0.2,1);
 }
+#glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
 
 /* ── Frame ── */
 #bl { position: fixed; top: 0; left: 0; bottom: 0; width: 15px; background: #D9D9D9; z-index: 950; pointer-events: none; transition: background-color 1.2s ease; }
@@ -88,22 +89,13 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   cursor: none;
 }
 
-/* ── Image layers — two for keyframe crossfade ── */
-/* ── Image layers — soft blur crossfade ── */
-.img-layer {
+/* ── WebGL threshold canvas — ink-flash transition between images ── */
+#threshold-canvas {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  opacity: 0;
-  filter: blur(18px);
-  transition: opacity 0.2s ease, filter 0.2s ease;
-  will-change: opacity, filter;
-}
-.img-layer.visible {
-  opacity: 1;
-  filter: blur(0px);
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* ── Inner shadow (Figma: inset 0 0 10px 4px rgba(0,0,0,.15)) ── */
@@ -115,22 +107,30 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   z-index: 3;
 }
 
-/* ── Custom cursor ── */
+/* ── Custom cursor — glass "Click to Enter →" pill, same spec as the site's pill toggles ── */
 #cursor {
   position: fixed;
   pointer-events: none;
-  z-index: 190;
+  z-index: 960; /* above nav/footer (200) and grey strips (950) — pill is always visible */
+  height: 23px;
+  display: flex; align-items: center;
+  padding: 0 11px;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  border-radius: 100px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   font-family: 'ABCDiatype', Arial, sans-serif;
   font-size: 12px;
   line-height: 1;
-  color: #ffffff;
-  mix-blend-mode: exclusion;
-  transform: translate(-50%, -50%);
+  color: #000;
   white-space: nowrap;
-  display: none;
   user-select: none;
   -webkit-user-select: none;
+  opacity: 0; transform: translate(-50%, -50%) scale(0.8);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.4,0,0.2,1);
 }
+#cursor.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 </head>
@@ -149,8 +149,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 <footer id="footer"><span id="status-copy">© 2026 All Rights Reserved</span><span id="status-bar"></span><button id="party-toggle" title="Party Mode"><svg width="51" height="30" viewBox="0 0 51 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M39.0565 20H38.3481C39.4399 18.3361 39.9873 16.6694 39.9873 15C39.9873 14.3472 39.9082 13.7 39.7502 13.0583C39.6272 12.5389 39.4516 12.0389 39.2292 11.5611C39.0857 11.25 38.793 10.7278 38.3452 10H39.0535C39.7414 10.8694 40.2478 11.7444 40.5785 12.6222C40.8595 13.3778 41 14.1694 41 14.9944C41 15.9306 40.8097 16.8361 40.4322 17.7111C40.0546 18.5861 39.595 19.3472 39.0535 20H39.0565ZM34.2825 12.4611C34.6835 12.4611 35.0787 12.5611 35.4679 12.7583C35.8572 12.9556 36.1558 13.2389 36.3724 13.6056C36.589 13.9722 36.6973 14.3556 36.6973 14.75C36.6973 15.3861 36.4602 15.925 35.989 16.3722C35.5177 16.8194 34.9499 17.0444 34.2825 17.0444C33.6151 17.0444 33.0444 16.8194 32.5731 16.3722C32.1019 15.925 31.8648 15.3833 31.8648 14.75C31.8648 14.35 31.9731 13.9694 32.1897 13.6028C32.4063 13.2361 32.7078 12.9556 33.0941 12.7583C33.4805 12.5611 33.8786 12.4611 34.2825 12.4611ZM29.491 12.8306L29.2393 11.4056V10.1306H30.3632V11.4056L30.0998 12.8306H29.491ZM22.0183 14.9889H22.6886C22.6886 15.9667 23.1335 16.7 24.0262 17.1833C24.4712 17.4306 24.919 17.5528 25.3639 17.5528C25.8088 17.5528 26.2566 17.4306 26.7015 17.1833C27.5972 16.6944 28.045 15.9611 28.045 14.9889H28.7153C28.7153 16.2111 28.1563 17.125 27.0381 17.7361C26.4791 18.0417 25.923 18.1944 25.3668 18.1944C24.8107 18.1944 24.2516 18.0417 23.6955 17.7361C22.5803 17.125 22.0242 16.2111 22.0242 14.9889H22.0183ZM20.587 12.8306L20.3353 11.4056V10.1306H21.4593V11.4056L21.1958 12.8306H20.587ZM16.4541 12.4611C16.8551 12.4611 17.2502 12.5611 17.6395 12.7583C18.0259 12.9556 18.3274 13.2389 18.544 13.6056C18.7606 13.9722 18.8688 14.3556 18.8688 14.75C18.8688 15.3861 18.6318 15.925 18.1605 16.3722C17.6893 16.8194 17.1214 17.0444 16.4541 17.0444C15.7867 17.0444 15.2159 16.8194 14.7447 16.3722C14.2734 15.925 14.0364 15.3833 14.0364 14.75C14.0364 14.35 14.1447 13.9694 14.3612 13.6028C14.5778 13.2361 14.8793 12.9556 15.2657 12.7583C15.6521 12.5611 16.0501 12.4611 16.4541 12.4611ZM11.9465 20C11.402 19.3472 10.9425 18.5861 10.5649 17.7111C10.1873 16.8361 10 15.9306 10 14.9944C10 14.1694 10.1405 13.3778 10.4215 12.6222C10.7522 11.7444 11.2586 10.8694 11.9465 10H12.6548C12.2128 10.7222 11.9201 11.2361 11.7767 11.5444C11.5542 12.0222 11.3786 12.5222 11.2498 13.0417C11.0918 13.6917 11.0127 14.3417 11.0127 14.9972C11.0127 16.6667 11.5601 18.3333 12.6519 19.9972H11.9435L11.9465 20Z" fill="currentColor"/></svg></button></footer>
 
 <div id="clip">
-  <div class="img-layer" id="layer-a"></div>
-  <div class="img-layer" id="layer-b"></div>
+  <canvas id="threshold-canvas"></canvas>
   <div id="inner-shadow"></div>
 </div>
 
@@ -158,112 +157,421 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 <div id="glass-cursor"></div>
 
 <script>
-// 5×5 = 25 zones. Zone 12 (row 2, col 2) = center = Pax Grinder (image 13).
-// Images used in order 1–25 as provided.
+// 3×5 = 15 zones (3 rows, 5 cols). Zone 7 (row 1, col 2) = center = Pax Grinder.
+// No two directly adjacent zones share the same product, so every zone change flashes.
+// Optional per-image override: add `hex: '#e8a0b4'` to any entry to hand-pick its
+// ink color instead of the auto-sampled dominant color.
 const SECTIONS = [
+  // Row 0
   { file: 'Home_1_Canopy Humidifier.png',       label: 'Canopy Humidifier' },       // 0
-  { file: 'Home_2_Canopy.png',                  label: 'Canopy' },                  // 1
-  { file: 'Home_3_Saintly Tushy.png',           label: 'Saintly Tushy' },           // 2
-  { file: 'Home_4_Pax Smoking Kit.png',         label: 'Pax Smoking Kit' },         // 3
-  { file: 'Home_5_Made In Utensil Set.png',     label: 'Made In Utensil Set' },     // 4
-  { file: 'Home_6_Pax Grinder.png',             label: 'Pax Grinder' },             // 5
-  { file: 'Home_7_Canopy Showerhead.png',       label: 'Canopy Showerhead' },       // 6
-  { file: 'Home_8_Pax Smoking Kit.png',         label: 'Pax Smoking Kit' },         // 7
-  { file: 'Home_9_Flaus Electric Flosser.png',  label: 'Flaus Electric Flosser' },  // 8
-  { file: 'Home_10_Saintly Tushy.png',          label: 'Saintly Tushy' },           // 9
-  { file: 'Home_11_Flaus Electric Flosser.png', label: 'Flaus Electric Flosser' },  // 10
-  { file: 'Home_12_Canopy.png',                 label: 'Canopy' },                  // 11
-  { file: 'Home_13_Pax Grinder.png',            label: 'Pax Grinder' },             // 12 — CENTER
-  { file: 'Home_14_Canopy Humidifier.png',      label: 'Canopy Humidifier' },       // 13
-  { file: 'Home_15_Pax Grinder.png',            label: 'Pax Grinder' },             // 14
-  { file: 'Home_16_Saintly Tushy.png',          label: 'Saintly Tushy' },           // 15
-  { file: 'Home_17_Arber Soil Food.png',        label: 'Arber Soil Food' },         // 16
-  { file: 'Home_18_Pax Smoking Kit.png',        label: 'Pax Smoking Kit' },         // 17
-  { file: 'Home_19_Canopy.png',                 label: 'Canopy' },                  // 18
-  { file: 'Home_20_Canopy Water Faucet.png',    label: 'Canopy Water Faucet' },     // 19
-  { file: 'Home_21_Flaus Electric Flosser.png', label: 'Flaus Electric Flosser' },  // 20
-  { file: 'Home_22_Canopy Humidifier.png',      label: 'Canopy Humidifier' },       // 21
-  { file: 'Home_23_Canopy Water Faucet.png',    label: 'Canopy Water Faucet' },     // 22
-  { file: 'Home_24_Made In Utensil Set.png',    label: 'Made In Utensil Set' },     // 23
-  { file: 'Home_25_Canopy.png',                 label: 'Canopy' },                  // 24
+  { file: 'Home_4_Pax Smoking Kit.png',         label: 'Pax Smoking Kit' },         // 1
+  { file: 'Home_9_Flaus Electric Flosser.png',  label: 'Flaus Electric Flosser' },  // 2
+  { file: 'Home_7_Canopy Showerhead.png',       label: 'Canopy Showerhead' },       // 3
+  { file: 'Home_3_Saintly Tushy.png',           label: 'Saintly Tushy' },           // 4
+  // Row 1
+  { file: 'Home_17_Arber Soil Food.png',        label: 'Arber Soil Food' },         // 5
+  { file: 'Home_2_Canopy.png',                  label: 'Canopy' },                  // 6
+  { file: 'Home_13_Pax Grinder.png',            label: 'Pax Grinder' },             // 7 — CENTER
+  { file: 'Home_5_Made In Utensil Set.png',     label: 'Made In Utensil Set' },     // 8
+  { file: 'Home_14_Canopy Humidifier.png',      label: 'Canopy Humidifier' },       // 9
+  // Row 2
+  { file: 'Home_21_Flaus Electric Flosser.png', label: 'Flaus Electric Flosser' },  // 10
+  { file: 'Home_16_Saintly Tushy.png',          label: 'Saintly Tushy' },           // 11
+  { file: 'Home_22_Canopy Humidifier.png',      label: 'Canopy Humidifier' },       // 12
+  { file: 'Home_23_Canopy Water Faucet.png',    label: 'Canopy Water Faucet' },     // 13
+  { file: 'Home_18_Pax Smoking Kit.png',        label: 'Pax Smoking Kit' },         // 14
 ];
 const BASE         = 'images/';
-const DEFAULT_ZONE = 12; // Pax Grinder — center of 5×5
+const DEFAULT_ZONE = 7; // Pax Grinder — center of 3×5
 
-// Preload all images so zone transitions are instant
-SECTIONS.forEach(s => { const img = new Image(); img.src = BASE + s.file; });
+const clip     = document.getElementById('clip');
+const cursorEl = document.getElementById('cursor');
+const canvas   = document.getElementById('threshold-canvas');
+const gl       = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
 
-const clip         = document.getElementById('clip');
-const layerA       = document.getElementById('layer-a');
-const layerB       = document.getElementById('layer-b');
-const cursorEl     = document.getElementById('cursor');
+// The cursor pill never changes — the image caption lives in the status bar
+cursorEl.textContent = 'Click to Enter →';
+const statusBarEl = document.getElementById('status-bar');
+statusBarEl.textContent = SECTIONS[DEFAULT_ZONE].label;
 
-let activeLayer    = layerA;
-let inactiveLayer  = layerB;
-let currentZone    = DEFAULT_ZONE;
+// ── Resize canvas to match physical pixels ──
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width  = canvas.offsetWidth  * dpr;
+  canvas.height = canvas.offsetHeight * dpr;
+  if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
 
-function setLayer(layer, idx) {
-  layer.style.backgroundImage = `url("${BASE}${SECTIONS[idx].file}")`;
+// ── Shaders ──
+const VS = `
+  attribute vec2 aPos;
+  varying vec2 vUv;
+  void main() {
+    vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+    gl_Position = vec4(aPos, 0.0, 1.0);
+  }
+`;
+
+const FS = `
+  precision mediump float;
+  uniform sampler2D uTexA;
+  uniform sampler2D uTexB;
+  uniform float uProgress;
+  uniform vec3 uInk;
+  uniform float uFlash; // 1 = full ink-threshold flash, 0 = plain dissolve
+  uniform vec2 uScaleA; // crop-to-fill (background-size: cover) per image
+  uniform vec2 uScaleB;
+  varying vec2 vUv;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec2 cover(vec2 uv, vec2 s) { return (uv - 0.5) * s + 0.5; }
+
+  void main() {
+    if (uProgress <= 0.001) { gl_FragColor = texture2D(uTexA, cover(vUv, uScaleA)); return; }
+    if (uProgress >= 0.999) { gl_FragColor = texture2D(uTexB, cover(vUv, uScaleB)); return; }
+
+    vec4 colA = texture2D(uTexA, cover(vUv, uScaleA));
+    vec4 colB = texture2D(uTexB, cover(vUv, uScaleB));
+    float lumA = dot(colA.rgb, vec3(0.299, 0.587, 0.114));
+    float lumB = dot(colB.rgb, vec3(0.299, 0.587, 0.114));
+
+    float p = uProgress;
+    float half01 = p < 0.5 ? p * 2.0 : (1.0 - p) * 2.0;
+
+    // Flash mode swaps the images fast in the middle (hidden under the ink);
+    // dissolve mode spreads the crossfade across the whole transition instead.
+    float imgMix = mix(smoothstep(0.0, 1.0, p), smoothstep(0.38, 0.62, p), uFlash);
+    vec3 baseColor = mix(colA.rgb, colB.rgb, imgMix);
+    float lum = mix(lumA, lumB, imgMix);
+
+    // Threshold rises 0.5→1.0 (dark pixels flood first) then back down on new image
+    float thresh = 0.5 + half01 * 0.5;
+    float n = (hash(vUv * 600.0 + vec2(p * 137.0)) - 0.5) * 0.03;
+    float binary = step(thresh, lum + n);
+    // Ink-on-paper: dark areas print in the incoming image's ink, light stays paper
+    vec3 threshed = mix(uInk, vec3(1.0), binary);
+
+    // Flash — ramps in, holds through middle, ramps out. uFlash scales it to
+    // zero on fast cursor sweeps, leaving just the dissolve.
+    float strength = smoothstep(0.0, 0.12, half01) * (1.0 - smoothstep(0.65, 0.9, half01)) * uFlash;
+    vec3 result = mix(baseColor, threshed, strength);
+    gl_FragColor = vec4(clamp(result, 0.0, 1.0), 1.0);
+  }
+`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error('Shader error:', gl.getShaderInfoLog(s));
+    return null;
+  }
+  return s;
 }
 
-// Boot with default — show immediately, no opening blur-in
-setLayer(layerA, DEFAULT_ZONE);
-layerA.style.transition = 'none';
-layerA.classList.add('visible');
-requestAnimationFrame(() => requestAnimationFrame(() => {
-  layerA.style.transition = '';
-}));
+let uProgressLoc, uInkLoc, uFlashLoc, uScaleALoc, uScaleBLoc;
+if (gl) {
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
 
-cursorEl.textContent = SECTIONS[DEFAULT_ZONE].label;
+  // Fullscreen quad
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,-1, 1,1, -1,1]), gl.STATIC_DRAW);
+  const aPosLoc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(aPosLoc);
+  gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+  gl.uniform1i(gl.getUniformLocation(prog, 'uTexA'), 0);
+  gl.uniform1i(gl.getUniformLocation(prog, 'uTexB'), 1);
+  uProgressLoc = gl.getUniformLocation(prog, 'uProgress');
+  uInkLoc      = gl.getUniformLocation(prog, 'uInk');
+  uFlashLoc    = gl.getUniformLocation(prog, 'uFlash');
+  uScaleALoc   = gl.getUniformLocation(prog, 'uScaleA');
+  uScaleBLoc   = gl.getUniformLocation(prog, 'uScaleB');
+  gl.uniform3f(uInkLoc, 0, 0, 0);
+  gl.uniform1f(uFlashLoc, 1);
+} else {
+  // No WebGL: show the images as a plain cropped background swap
+  canvas.style.display = 'none';
+  clip.style.backgroundSize = 'cover';
+  clip.style.backgroundPosition = 'center';
+}
+
+function coverScale(aspect) {
+  const c = canvas.width / canvas.height;
+  return c > aspect ? [1, aspect / c] : [c / aspect, 1];
+}
+
+// ── Dominant "ink" color sampling ─────────────────────────────
+// Downscale the image, bin the colorful pixels by hue (weighted by how
+// saturated they are), take the winning bin's average, then normalize it
+// to a print-friendly ink: boosted saturation, mid-dark lightness.
+function hslToRgb(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r, g, b;
+  if      (h <  60) { r = c; g = x; b = 0; }
+  else if (h < 120) { r = x; g = c; b = 0; }
+  else if (h < 180) { r = 0; g = c; b = x; }
+  else if (h < 240) { r = 0; g = x; b = c; }
+  else if (h < 300) { r = x; g = 0; b = c; }
+  else              { r = c; g = 0; b = x; }
+  return [r + m, g + m, b + m];
+}
+
+function rgbToHsl(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  const l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h;
+  if      (mx === r) h = ((g - b) / d) % 6;
+  else if (mx === g) h = (b - r) / d + 2;
+  else               h = (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+function sampleInk(img) {
+  const SZ = 32;
+  const c = document.createElement('canvas');
+  c.width = SZ; c.height = SZ;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, SZ, SZ);
+  const data = ctx.getImageData(0, 0, SZ, SZ).data;
+
+  const bins = [];
+  for (let i = 0; i < 12; i++) bins.push({ w: 0, r: 0, g: 0, b: 0 });
+  const avg = { r: 0, g: 0, b: 0, n: 0 };
+
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+    avg.r += r; avg.g += g; avg.b += b; avg.n++;
+    const [h, s, l] = rgbToHsl(r, g, b);
+    if (l > 0.92 || l < 0.08 || s < 0.15) continue; // skip whites/blacks/greys
+    const bin = bins[Math.floor(h / 30) % 12];
+    bin.w += s; bin.r += r * s; bin.g += g * s; bin.b += b * s;
+  }
+
+  let best = bins[0];
+  bins.forEach(bn => { if (bn.w > best.w) best = bn; });
+
+  let r, g, b;
+  if (best.w > 0.5) {
+    r = best.r / best.w; g = best.g / best.w; b = best.b / best.w;
+  } else {
+    // Image is essentially neutral (e.g. steel/black products) — use its
+    // average tone, darkened, so the flash prints in a deep neutral ink.
+    r = avg.r / avg.n; g = avg.g / avg.n; b = avg.b / avg.n;
+  }
+
+  let [h, s, l] = rgbToHsl(r, g, b);
+  if (s > 0.05) s = Math.min(Math.max(s * 1.4, 0.35), 0.9); // boost colorful inks
+  l = Math.min(Math.max(l, 0.32), 0.52);                    // keep ink mid-dark
+  return hslToRgb(h, s, l);
+}
+
+function hexToRgb(hex) {
+  const m = hex.replace('#', '');
+  return [
+    parseInt(m.slice(0, 2), 16) / 255,
+    parseInt(m.slice(2, 4), 16) / 255,
+    parseInt(m.slice(4, 6), 16) / 255
+  ];
+}
+
+// ── Texture + ink loading ──
+function makeTex(img) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  tex.aspect = img.naturalWidth / img.naturalHeight;
+  return tex;
+}
+
+const texCache = {};
+SECTIONS.forEach(s => {
+  const img = new Image();
+  img.onload = () => {
+    texCache[s.file] = gl ? makeTex(img) : img;
+    if (!gl) {
+      if (s === SECTIONS[DEFAULT_ZONE]) clip.style.backgroundImage = `url("${BASE}${s.file}")`;
+      return;
+    }
+    s.ink = s.hex ? hexToRgb(s.hex) : sampleInk(img);
+    if (s.file === SECTIONS[DEFAULT_ZONE].file && !texA) {
+      texA = texCache[s.file];
+      texB = texA;
+    }
+  };
+  img.src = BASE + s.file;
+});
+
+// ── Transition state ──
+let texA = null, texB = null;
+let currentZone   = DEFAULT_ZONE;
+let progress      = 1.0;
+let animStart     = null;
+let isAnimating   = false;
+// The ink flash only fires when the cursor is moseying, so it can afford to be
+// slow; the dissolve fires mid-flick and needs to keep up with the cursor.
+const FLASH_MS    = 320;
+const DISSOLVE_MS = 150;
+let duration      = FLASH_MS; // set per-transition from the cursor speed
+// A flash always plays to completion — a zone change mid-flash waits its turn
+// instead of cutting the current one short (which read as a strobe on fast
+// sweeps). Only the most recent zone is held: after the current flash lands we
+// go straight to wherever the cursor actually is, not through every zone it
+// crossed on the way.
+let pendingIdx   = null;
+let pendingFlash = 1; // flash amount sampled when that pending zone was entered
+let shownIdx     = DEFAULT_ZONE; // the image on screen (or being transitioned to)
+
+// ── Cursor speed → flash vs dissolve ──
+// Flicking across the page shouldn't machine-gun the ink flash: past FAST_PXMS
+// the transition is a plain dissolve, below SLOW_PXMS it's the full threshold
+// effect, and it blends between the two in the middle.
+const SLOW_PXMS = 0.9;
+const FAST_PXMS = 2.4;
+let cursorSpeed = 0;          // px per ms, smoothed
+let lastMoveT = 0, lastMoveX = 0, lastMoveY = 0;
+
+function trackCursorSpeed(e) {
+  const now = performance.now();
+  if (lastMoveT) {
+    const dt = now - lastMoveT;
+    if (dt > 0) {
+      const dx = e.clientX - lastMoveX, dy = e.clientY - lastMoveY;
+      const inst = Math.sqrt(dx*dx + dy*dy) / dt;
+      // Snap up instantly so a flick registers on its very next sample, but
+      // ease back down so one slow frame mid-sweep doesn't re-arm the flash
+      cursorSpeed = inst > cursorSpeed ? inst : cursorSpeed * 0.6 + inst * 0.4;
+    }
+  }
+  lastMoveT = now; lastMoveX = e.clientX; lastMoveY = e.clientY;
+}
+
+// 1 when moseying, 0 when flicking
+function flashAmount() {
+  const t = (cursorSpeed - SLOW_PXMS) / (FAST_PXMS - SLOW_PXMS);
+  return 1 - Math.min(1, Math.max(0, t));
+}
+
+// ── Render ──
+function render() {
+  if (!gl || !texA) return;
+  gl.uniform2fv(uScaleALoc, coverScale(texA.aspect));
+  gl.uniform2fv(uScaleBLoc, coverScale((texB || texA).aspect));
+  gl.uniform1f(uProgressLoc, progress);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB || texA);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+// ── RAF loop ──
+function loop(ts) {
+  // mousemove stops firing the instant the cursor stops, so bleed the speed
+  // off here — otherwise a flick leaves it stuck "fast" forever
+  if (ts - lastMoveT > 70) cursorSpeed *= 0.82;
+  if (isAnimating) {
+    progress = Math.min((ts - animStart) / duration, 1.0);
+    if (progress >= 1.0) {
+      progress = 1.0;
+      isAnimating = false;
+      texA = texB;
+      // Flash finished — now catch up to wherever the cursor ended up
+      if (pendingIdx !== null) {
+        const next = pendingIdx, nextFlash = pendingFlash;
+        pendingIdx = null;
+        if (next !== shownIdx) startTransition(next, nextFlash);
+      }
+    }
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ── Start a transition ──
+// `f` is the flash amount sampled when the cursor ENTERED this zone — not when
+// the transition starts. A queued transition can begin long after the flick
+// that caused it, by which point the speed reading has already decayed.
+function startTransition(idx, f) {
+  const s   = SECTIONS[idx];
+  const tex = texCache[s.file];
+  if (!tex) return;
+  if (!gl) {
+    clip.style.backgroundImage = `url("${BASE}${s.file}")`;
+    statusBarEl.textContent = s.label;
+    shownIdx = idx;
+    return;
+  }
+  texB = tex;
+  if (s.ink) gl.uniform3f(uInkLoc, s.ink[0], s.ink[1], s.ink[2]);
+  // Locked in at the start so a transition never morphs between dissolve and
+  // flash halfway through — the timing rides along with it
+  gl.uniform1f(uFlashLoc, f);
+  duration = DISSOLVE_MS + (FLASH_MS - DISSOLVE_MS) * f;
+  // Caption tracks the image actually being shown, not the cursor's zone —
+  // otherwise it runs ahead of a queued flash and names the wrong product
+  statusBarEl.textContent = s.label;
+  shownIdx = idx;
+  if (!texA) { texA = tex; return; }
+  animStart   = performance.now();
+  progress    = 0.0;
+  isAnimating = true;
+}
 
 function crossfadeTo(idx) {
   if (idx === currentZone) return;
   currentZone = idx;
-
-  setLayer(inactiveLayer, idx);
-  inactiveLayer.getBoundingClientRect(); // force reflow to register start state
-  inactiveLayer.classList.add('visible');
-  activeLayer.classList.remove('visible');
-
-  const tmp     = activeLayer;
-  activeLayer   = inactiveLayer;
-  inactiveLayer = tmp;
-
-  cursorEl.textContent = SECTIONS[idx].label;
+  const f = flashAmount(); // how fast the cursor was moving crossing INTO this zone
+  if (isAnimating) {
+    if (idx === shownIdx) { pendingIdx = null; }
+    else { pendingIdx = idx; pendingFlash = f; }
+    return;
+  }
+  if (idx === shownIdx) return;
+  startTransition(idx, f);
 }
 
 function zoneAt(cx, cy) {
   const r   = clip.getBoundingClientRect();
   const col = Math.min(4, Math.floor(((cx - r.left) / r.width)  * 5));
-  const row = Math.min(4, Math.floor(((cy - r.top)  / r.height) * 5));
+  const row = Math.min(2, Math.floor(((cy - r.top)  / r.height) * 3));
   return row * 5 + col;
 }
 
 clip.addEventListener('click', () => {
-  window.location.href = 'products.html';
+  goTo('products.html');
 });
 
-const glassCursorEl = document.getElementById('glass-cursor');
+// The "Click to Enter →" pill follows the mouse everywhere on this page
 document.addEventListener('mousemove', (e) => {
-  glassCursorEl.style.left = e.clientX + 'px';
-  glassCursorEl.style.top  = e.clientY + 'px';
-  glassCursorEl.style.display = 'block';
+  trackCursorSpeed(e); // must run before crossfadeTo — it picks flash vs dissolve
+  cursorEl.style.left = e.clientX + 'px';
+  cursorEl.style.top  = e.clientY + 'px';
+  cursorEl.classList.add('visible');
 
   const r      = clip.getBoundingClientRect();
   const inClip = e.clientX >= r.left && e.clientX <= r.right &&
                   e.clientY >= r.top  && e.clientY <= r.bottom;
-
-  if (inClip) {
-    cursorEl.style.left    = e.clientX + 'px';
-    cursorEl.style.top     = e.clientY + 'px';
-    cursorEl.style.display = 'block';
-    glassCursorEl.style.display = 'none';
-    crossfadeTo(zoneAt(e.clientX, e.clientY));
-  } else {
-    cursorEl.style.display = 'none';
-  }
+  if (inClip) crossfadeTo(zoneAt(e.clientX, e.clientY));
 });
-document.addEventListener('mouseleave', () => { glassCursorEl.style.display = 'none'; });
+document.addEventListener('mouseleave', () => { cursorEl.classList.remove('visible'); });
 
 // ── Party mode (auto-dismisses after 3s on home) ──
 (function() {
@@ -304,6 +612,9 @@ window.STATUS_HINTS = [
   { selector: '#party-toggle', label: 'Party Mode', animate: true }
 ];
 </script>
-<script src="./status.js"></script>
+<!-- status.js intentionally not loaded here: the home page's status bar always
+     shows the hovered image's caption (set directly in crossfadeTo above),
+     and status.js would overwrite it with coordinates/link hints on mousemove. -->
+<script src="./page-transition.js"></script>
 </body>
 </html>
