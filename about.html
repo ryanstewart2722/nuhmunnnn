@@ -215,14 +215,36 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 #about-card {
   position: absolute; top: 20px; right: 20px; z-index: 200;
   width: 400px; max-width: calc(100% - 40px); max-height: calc(100% - 40px);
-  overflow-y: auto; scrollbar-width: none;
-  padding: 24px 24px 20px;
+  display: flex; flex-direction: column;
+  overflow: hidden; isolation: isolate;
+  /* The rounded glass box itself never scrolls (Safari drew a stray square in the
+     corner when it did) — the inside (#about-scroll) does. */
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
   border-radius: 20px;
   background: rgba(0,0,0,0.1);
   backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%);
   font-size: 12px; line-height: 13px;
 }
-#about-card::-webkit-scrollbar { display: none; }
+#about-scroll {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 24px 24px 20px;
+}
+#about-scroll::-webkit-scrollbar { display: none; }
+/* Soft blur along the bottom edge, only while there's more to scroll to */
+#about-fade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 56px;
+  pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 70%);
+  mask-image: linear-gradient(to bottom, transparent, black 70%);
+  border-radius: 0 0 20px 20px;
+}
+#about-card.more #about-fade { opacity: 1; }
+/* Everything below About — folds away together when About is closed on mobile */
+.rest { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.45s cubic-bezier(0.77,0,0.175,1), opacity 0.3s ease; }
+.rest-inner { overflow: hidden; min-height: 0; }
 .sec-head {
   display: flex; justify-content: space-between; align-items: center; width: 100%;
   border-top: 1px solid #1a1a1a; padding: 3px 0 5px;
@@ -295,7 +317,11 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 #drag-ghost.over-stage { font-size: 64px; }
 
 @media (max-width: 760px) {
-  #about-card { max-height: 45%; }
+  #about-card { max-height: 50%; }
+  /* The hint would sit right under the card here (its blur smeared it into the card's corner) */
+  #prompt { top: auto; bottom: 58px; }
+  #about-card.card-min .rest { grid-template-rows: 0fr; opacity: 0; }
+  #about-card.card-min #about-scroll { padding-bottom: 2px; }
   .rows > .c3 { white-space: normal; overflow-wrap: anywhere; } /* narrow card: a long role wraps instead of running off */
   #emoji-panel { height: 260px; }
   #emoji-grid { grid-template-columns: repeat(7, 1fr); }
@@ -427,9 +453,11 @@ const card       = document.getElementById('about-card');
   if (!A) return;
   const e = cmsEsc;
   const bio = (A.bio || []).map(p => '<p>' + e(p) + '</p>').join('');
-  const aboutOpen = A.aboutOpen !== false;
+  const phone = window.matchMedia('(max-width: 760px)').matches; // on phones every section starts open
+  const aboutOpen = phone || A.aboutOpen !== false;
   let html = '<section class="sec' + (aboutOpen ? ' open' : '') + '" id="sec-about"><button class="sec-head" onclick="toggleSec(this)"><span>About</span><span class="sec-tog">' + (aboutOpen ? '(-)' : '(+)') + '</span></button>' +
     '<div class="sec-body"><div class="sec-inner"><div class="sec-pad bio">' + bio + '</div></div></div></section>';
+  let rest = '';
   (A.sections || []).forEach(sec => {
     // A link can be typed loosely: "name@x.com", "www.site.com", "site.com/x" all work
     const linkOf = v => {
@@ -453,10 +481,19 @@ const card       = document.getElementById('about-card');
       if (layout === 'three') return cell(r.a, href) + '<div>' + e(r.c || '') + '</div><div class="c3">' + e(r.b) + '</div>';
       return cell(r.a, href, 's12') + '<div class="c3">' + e(r.b) + '</div>';
     }).join('');
-    html += '<section class="sec' + (sec.open ? ' open' : '') + '"><button class="sec-head" onclick="toggleSec(this)"><span>' + e(sec.title) + '</span><span class="sec-tog">' + (sec.open ? '(-)' : '(+)') + '</span></button>' +
+    const open = phone || sec.open;
+    rest += '<section class="sec' + (open ? ' open' : '') + '"><button class="sec-head" onclick="toggleSec(this)"><span>' + e(sec.title) + '</span><span class="sec-tog">' + (open ? '(-)' : '(+)') + '</span></button>' +
       '<div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">' + rows + '</div></div></div></section>';
   });
-  card.innerHTML = html;
+  card.innerHTML = '<div id="about-scroll">' + html + '<div class="rest"><div class="rest-inner">' + rest + '</div></div></div><div id="about-fade"></div>';
+  if (phone && !aboutOpen) card.classList.add('card-min');
+  const sc = document.getElementById('about-scroll');
+  const more = () => card.classList.toggle('more', sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4);
+  sc.addEventListener('scroll', more, { passive: true });
+  window.addEventListener('resize', more);
+  new ResizeObserver(more).observe(sc);
+  sc.querySelectorAll('.sec-body, .rest').forEach(el => el.addEventListener('transitionend', more));
+  more();
 })();
 const drawCanvas = document.getElementById('draw-canvas');
 const ctx        = drawCanvas.getContext('2d');
@@ -507,6 +544,11 @@ function toggleSec(head) {
   const sec = head.parentElement;
   const open = sec.classList.toggle('open');
   head.querySelector('.sec-tog').textContent = open ? '(-)' : '(+)';
+  // On phones, closing About folds the whole card down to its title — more room to draw
+  if (sec.id === 'sec-about' && window.matchMedia('(max-width: 760px)').matches) {
+    card.classList.toggle('card-min', !open);
+    if (!open) document.getElementById('about-scroll').scrollTop = 0;
+  }
 }
 
 // ════════════════════════════════════════════════════════
