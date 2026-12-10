@@ -130,6 +130,11 @@ select.box { appearance: none; -webkit-appearance: none; background: #fff url("d
 .tile-x { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: var(--muted); display: none; align-items: center; justify-content: center; line-height: 1; z-index: 2; }
 .tile-wrap:hover .tile-x { display: inline-flex; }
 .tile-x:hover { color: var(--red); }
+.bg-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted, rgba(0,0,0,0.55)); cursor: pointer; }
+.bg-row input[type=color] { width: 18px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+.bg-row input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.bg-row input[type=color]::-webkit-color-swatch { border: none; border-radius: 3px; }
+.bg-clear { font-size: 11px; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
 .cap-input { border: 1px solid transparent; border-radius: 5px; padding: 3px 5px; margin: 0 -5px; color: var(--ink); }
 .cap-input::placeholder { color: rgba(0,0,0,0.3); }
 .cap-input:hover { border-color: var(--line); }
@@ -522,6 +527,14 @@ function tile(im, { w, ratio, onSet, onRemove, video, label, captionKey = 'capti
   t.addEventListener('drop', e => { e.preventDefault(); t.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) take(f); });
   const wrap = el('div', { class: 'tile-wrap', style: { width: w ? w + 'px' : '100%' } }, t);
   if (onRemove) wrap.appendChild(el('button', { class: 'tile-x', title: 'Remove', onclick: e => { e.stopPropagation(); onRemove(); } }, '×'));
+  if (im && im.bg) t.style.backgroundColor = im.bg;
+  // Transparent PNGs: pick a color to show behind the image (default: clear)
+  if (!video && !noCaption && im && /\.png($|\?)/i.test(im.src || '')) {
+    const sw = el('input', { type: 'color', value: im.bg || '#ffffff', title: 'Background color behind the transparent image', oninput: e => { im.bg = e.target.value; t.style.backgroundColor = im.bg; clr.style.display = ''; lab.textContent = 'Background'; changed(); } });
+    const lab = el('span', {}, im.bg ? 'Background' : 'Background: clear');
+    const clr = el('button', { class: 'bg-clear', title: 'Make the background clear', style: { display: im.bg ? '' : 'none' }, onclick: e => { e.stopPropagation(); delete im.bg; t.style.backgroundColor = ''; clr.style.display = 'none'; lab.textContent = 'Background: clear'; changed(); } }, 'Clear');
+    wrap.appendChild(el('label', { class: 'bg-row' }, sw, lab, clr));
+  }
   if (!noCaption && im) {
     wrap.appendChild(el('input', { class: 'cap-input', placeholder: 'Caption (optional)', value: im[captionKey] || '', oninput: e => { im[captionKey] = e.target.value; onCaption ? onCaption() : changed(); } }));
   }

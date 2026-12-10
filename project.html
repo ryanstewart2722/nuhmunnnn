@@ -502,7 +502,11 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .blk-stagger .row { display: flex; gap: calc(var(--u) * 182); padding-left: calc(var(--u) * 101); }
 .blk-stagger .row > div { width: calc(var(--u) * 527); flex-shrink: 0; }
 .blk-stagger p.cap { margin-top: calc(var(--u) * 113); }
-.blk-strip .row { display: flex; gap: calc(var(--u) * 10); margin-left: calc(var(--u) * 10); }
+/* Strip: scrolls sideways when the images run past the page; no scrollbar */
+.blk-strip .row { display: flex; gap: calc(var(--u) * 10); padding: 0 calc(var(--u) * 10); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain; }
+.blk-strip .row::-webkit-scrollbar { display: none; }
+.blk-strip .row.can-scroll { cursor: grab; }
+.blk-strip .row.dragging { cursor: grabbing; user-select: none; }
 .blk-strip .row > div { flex-shrink: 0; }
 .blk-strip .img-slot { height: calc(var(--u) * 198); }
 .blk-label { margin-left: calc(var(--u) * 10); font-size: 20px; }
@@ -612,12 +616,12 @@ const bgUrl = src => 'url("' + src + '")';
 const ratio = (im, fw, fh) => (im && im.w && im.h) ? im.w + '/' + im.h : fw + '/' + fh;
 // Every image block keeps its own frame (vertical stays vertical, horizontal stays horizontal);
 // an upload of a different shape is cropped from the center to fit
-const framed = im => im && { src: im.src, caption: im.caption };
+const framed = im => im && { src: im.src, caption: im.caption, bg: im.bg };
 
 function slot(im, fw, fh, extra) {
   const el = h('div', { class: 'img-slot loaded' + (extra ? ' ' + extra : '') });
   el.style.aspectRatio = ratio(im, fw, fh);
-  if (im && im.src) { el.style.backgroundImage = bgUrl(im.src); el.style.backgroundColor = 'transparent'; } // no grey behind transparent PNGs
+  if (im && im.src) { el.style.backgroundImage = bgUrl(im.src); el.style.backgroundColor = im.bg || 'transparent'; } // transparent PNGs: chosen color, or clear
   el.style.backgroundSize = 'cover';
   el.style.backgroundPosition = 'center';
   if (!im || !im.src) { el.classList.add('slot-empty'); if (window.CMS_DRAFT) el.textContent = 'Add an image'; }
@@ -803,8 +807,18 @@ function maxScroll() { return Math.max(0, page.offsetHeight - clip.offsetHeight)
 function clampScroll(v) { return Math.min(Math.max(v, 0), maxScroll()); }
 
 let swipeBackAcc = 0;
+// Sideways scrolling over an image strip moves the strip (not the page, not back/forward)
+function stripScroll(e) {
+  const row = e.target.closest && e.target.closest('.blk-strip .row');
+  if (!row || row.scrollWidth <= row.clientWidth + 1) return false;
+  const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+  if (!dx) return false;
+  row.scrollLeft += dx;
+  return true;
+}
 clip.addEventListener('wheel', e => {
   e.preventDefault();
+  if (stripScroll(e)) { swipeBackAcc = 0; e.stripHandled = true; return; }
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) {
     if (window.CMS_DRAFT) return;
     swipeBackAcc += e.deltaX;
@@ -818,10 +832,30 @@ clip.addEventListener('wheel', e => {
 }, { passive: false });
 document.addEventListener('wheel', e => {
   e.preventDefault();
-  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) return;
+  if (e.stripHandled || Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) return;
   targetY = clampScroll(targetY + e.deltaY * 1.2);
   manualOverride = null;
 }, { passive: false });
+// Click-and-drag to scroll strips with a mouse; a drag doesn't count as a click
+(function () {
+  let row = null, x0 = 0, left0 = 0, moved = false;
+  const mark = () => document.querySelectorAll('.blk-strip .row').forEach(r => r.classList.toggle('can-scroll', r.scrollWidth > r.clientWidth + 1));
+  window.addEventListener('load', mark); window.addEventListener('resize', mark); setTimeout(mark, 500);
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const r = e.target.closest && e.target.closest('.blk-strip .row.can-scroll');
+    if (!r) return;
+    row = r; x0 = e.clientX; left0 = r.scrollLeft; moved = false;
+  });
+  document.addEventListener('pointermove', e => {
+    if (!row) return;
+    const dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) > 5) { moved = true; row.classList.add('dragging'); }
+    if (moved) row.scrollLeft = left0 - dx;
+  });
+  document.addEventListener('pointerup', () => { if (row) row.classList.remove('dragging'); row = null; });
+  document.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+})();
 let touchY0 = 0;
 clip.addEventListener('touchstart', e => { touchY0 = e.touches[0].clientY; }, { passive: true });
 clip.addEventListener('touchmove', e => {
@@ -952,6 +986,7 @@ function initSlideshows() {
       const right = (e.clientX - slot.getBoundingClientRect().left) > slot.offsetWidth / 2;
       idx = (idx + (right ? 1 : -1) + images.length) % images.length;
       slot.style.backgroundImage = bgUrl(images[idx].src);
+      slot.style.backgroundColor = images[idx].bg || 'transparent';
       if (capEl) capEl.textContent = images[idx].caption || '';
       flash.className = 'ss-flash snap';
       requestAnimationFrame(() => requestAnimationFrame(() => { flash.className = 'ss-flash fade'; }));
@@ -996,7 +1031,7 @@ function buildMobileProject() {
   const makeImg = (im, fw, fh) => {
     const img = h('div', { class: 'mp-img' });
     img.style.aspectRatio = ratio(im, fw, fh);
-    if (im && im.src) { img.style.backgroundImage = bgUrl(im.src); img.style.backgroundColor = 'transparent'; }
+    if (im && im.src) { img.style.backgroundImage = bgUrl(im.src); img.style.backgroundColor = im.bg || 'transparent'; }
     return h('div', null, [img, im && im.caption ? h('p', { class: 'mp-img-cap', text: im.caption }) : null]);
   };
 
