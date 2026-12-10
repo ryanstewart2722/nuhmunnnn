@@ -303,10 +303,22 @@
 
   // Caption: on phones, a caption too long for its space scrolls (marquee)
   // instead of being cut off — two copies side by side loop seamlessly.
+  var capText = '', capW = -1, capRO = null;
   function setCaption(text) {
+    capText = text;
     captionEl.textContent = text;
     if (!PHONE || !text) return;
-    if (captionEl.scrollWidth <= captionEl.clientWidth + 1) {
+    // re-check whenever the caption's space changes size (rotate / resize),
+    // so a caption that now fits stops scrolling and shows once
+    if (!capRO && window.ResizeObserver) {
+      capRO = new ResizeObserver(function () {
+        var w = captionEl.clientWidth;
+        if (w && w !== capW) { capW = w; setCaption(capText); }
+      });
+      capRO.observe(captionEl);
+    }
+    capW = captionEl.clientWidth;
+    if (!capW || captionEl.scrollWidth <= capW + 1) {
       captionEl.style.webkitMaskImage = captionEl.style.maskImage = 'none';
       return;
     }
