@@ -138,9 +138,11 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
    never runs into the copyright line */
 body.auto-play #status-bar { left: auto; right: 70px; transform: none; }
 body.auto-play #cursor {
-  left: 25px !important; top: auto !important; bottom: 38px;
-  transform: none; opacity: 1;
+  left: 50% !important; top: auto !important; bottom: 38px;
+  transform: translateX(-50%); opacity: 1;
+  height: 28px; padding: 0 14px; font-size: 14px; /* a touch larger for thumbs */
 }
+body.auto-play #clip { touch-action: none; } /* dragging a finger flips images instead of scrolling */
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <script src="content/site.js"></script>
@@ -542,16 +544,33 @@ const AUTO_PLAY = window.matchMedia('(hover: none), (max-width: 768px)').matches
 const AUTO_HOLD_MS = 1000;
 if (AUTO_PLAY) {
   document.body.classList.add('auto-play');
-  let at = DEFAULT_ZONE;
+  let at = DEFAULT_ZONE, timer = null;
   const advance = () => {
     // next image in grid order that has loaded and isn't the one already showing
     for (let k = 1; k <= SECTIONS.length; k++) {
       const i = (at + k) % SECTIONS.length;
       if (texCache[SECTIONS[i].file] && SECTIONS[i].file !== SECTIONS[shownIdx].file) { at = i; crossfadeTo(i); break; }
     }
-    setTimeout(advance, AUTO_HOLD_MS + FLASH_MS);
+    timer = setTimeout(advance, AUTO_HOLD_MS + FLASH_MS);
   };
-  setTimeout(advance, AUTO_HOLD_MS);
+  timer = setTimeout(advance, AUTO_HOLD_MS);
+  // Drag a finger across the image and it works like the mouse on desktop: each of
+  // the 15 zones flips to its image under your finger. Auto-play pauses while you
+  // touch and picks up again from where you let go.
+  const touchZone = e => {
+    const t = e.touches[0];
+    if (!t) return;
+    const r = clip.getBoundingClientRect();
+    if (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom) return;
+    const z = zoneAt(t.clientX, t.clientY);
+    at = z;
+    crossfadeTo(z);
+  };
+  clip.addEventListener('touchstart', e => { clearTimeout(timer); touchZone(e); }, { passive: true });
+  clip.addEventListener('touchmove', e => { e.preventDefault(); touchZone(e); }, { passive: false });
+  const resume = () => { clearTimeout(timer); timer = setTimeout(advance, AUTO_HOLD_MS); };
+  clip.addEventListener('touchend', resume);
+  clip.addEventListener('touchcancel', resume);
 }
 
 // The "Click to Enter →" pill follows the mouse everywhere on this page
