@@ -298,13 +298,17 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   #footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 200; }
   /* #bl and #br stay visible on all screen sizes */
   #clip { display: none !important; }
+  #glass-cursor { display: none !important; } /* desktop cursor — a tap used to leave it stuck on screen */
 
   #mobile-project {
     display: block;
     background: #fff;
     height: calc(100vh - 56px);
+    height: calc(100dvh - 56px); /* phones: the visible height, not behind the browser bar */
     overflow-y: auto;
     overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
     scrollbar-width: none;
     -ms-overflow-style: none;
     margin: 0 15px;
@@ -413,7 +417,8 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   .mp-next-card {
     width: calc(100% - 20px);
     margin: 0 10px 20px;
-    aspect-ratio: 1418/306;
+    aspect-ratio: 16/9;
+    cursor: pointer;
     overflow: hidden;
     position: relative;
   }
@@ -425,9 +430,9 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     background-repeat: no-repeat;
   }
   .mp-next-title {
-    position: absolute; left: 10px; top: 10px; z-index: 2;
+    position: absolute; left: 10px; top: 10px; right: 110px; z-index: 2; margin: 0;
     font-family: 'ABCDiatype', Arial, sans-serif;
-    font-size: 12px; color: #fff; white-space: nowrap;
+    font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .mp-next-meta {
     position: absolute; right: 10px; top: 10px; z-index: 2;
@@ -525,7 +530,14 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .blk.cms-flash.fade { outline-color: transparent; }
 #not-found { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: rgba(0,0,0,0.45); }
 @media (max-width:768px) {
-  .mp-text { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 13px; line-height: 1.45; color: #1a1a1a; }
+  .mp-strip-head { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 15px; color: #1a1a1a; padding: 14px 0 0; }
+  .mp-strip { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none;
+              margin: 0 -10px; padding: 0 10px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+  .mp-strip::-webkit-scrollbar { display: none; }
+  .mp-strip > div { flex-shrink: 0; scroll-snap-align: start; scroll-margin-left: 10px; }
+  .mp-strip .mp-img { height: 200px; width: auto; }
+  .mp-label { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 15px; color: #1a1a1a; padding-top: 14px; }
+  .mp-text { 'ABCDiatype', Arial, sans-serif; font-size: 13px; line-height: 1.45; color: #1a1a1a; }
   .mp-text p + p { margin-top: 0.9em; }
   #mp-images video { display: block; width: 100%; background: #1a1a1a; }
 }
@@ -835,7 +847,10 @@ function stripScroll(e) {
   row.scrollLeft += dx;
   return true;
 }
+// Phone-width layout scrolls natively — the smooth-scroll handlers below are desktop only
+const mobileLayout = () => window.matchMedia('(max-width:768px)').matches;
 clip.addEventListener('wheel', e => {
+  if (mobileLayout()) return;
   e.preventDefault();
   if (stripScroll(e)) { swipeBackAcc = 0; e.stripHandled = true; return; }
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) {
@@ -849,6 +864,7 @@ clip.addEventListener('wheel', e => {
   }
 }, { passive: false });
 document.addEventListener('wheel', e => {
+  if (mobileLayout()) return;
   e.preventDefault();
   if (e.stripHandled || Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) return;
   targetY = clampScroll(targetY + e.deltaY * 1.2);
@@ -883,7 +899,7 @@ clip.addEventListener('touchmove', e => {
 
 document.addEventListener('keydown', e => {
   const map = { ArrowDown:80, ArrowUp:-80, PageDown:500, PageUp:-500 };
-  if (map[e.key] !== undefined) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); }
+  if (map[e.key] !== undefined && !mobileLayout()) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); }
 });
 
 const scrollBlur = document.getElementById('scroll-blur');
@@ -1097,6 +1113,20 @@ function buildMobileProject() {
     else if (b.type === 'full' || b.type === 'full-slideshow') imgs.appendChild(makeImg(framed(ims[0]), b.type === 'full' ? 1418 : 1398, b.type === 'full' ? 726 : 906));
     else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(framed(im), 709, 906)));
     else if (b.type === 'text') imgs.appendChild(h('div', { class: 'mp-text' }, paras(b.text)));
+    else if (b.type === 'label' && b.text) imgs.appendChild(h('div', { class: 'mp-label', text: b.text }));
+    else if (b.type === 'strip' && ims.length) {
+      // Behind the Scenes: same as desktop — each image keeps its own shape, swipe sideways
+      if (b.heading) imgs.appendChild(h('div', { class: 'mp-strip-head', text: b.heading }));
+      imgs.appendChild(h('div', { class: 'mp-strip' }, ims.map((im, k) => {
+        const cell = makeImg(im, 4, 3);
+        const r = (im.w && im.h) ? im.w / im.h : 4 / 3;
+        cell.style.width = Math.round(200 * r) + 'px';
+        cell.firstChild.style.width = '100%';
+        cell.firstChild.style.height = '200px';
+        cell.firstChild.style.aspectRatio = '';
+        return cell;
+      })));
+    }
     else if (b.type === 'video' && b.video && b.video.src) {
       const v = h('video', { src: b.video.src, autoplay: '', loop: '', playsinline: '' }); v.muted = true;
       v.style.aspectRatio = b.layout === 'vertical' ? '709/906' : '16/9'; v.style.objectFit = 'cover';
