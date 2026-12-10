@@ -163,7 +163,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 // No two directly adjacent zones share the same product, so every zone change flashes.
 // Optional per-image override: add `hex: '#e8a0b4'` to any entry to hand-pick its
 // ink color instead of the auto-sampled dominant color.
-const SECTIONS = (SITE.home || []).map(s => ({ file: s.img, label: s.label, ...(s.hex ? { hex: s.hex } : {}) }));
+const SECTIONS = (SITE.home || []).map(s => ({ file: s.img, label: s.label, ...(s.hex ? { hex: s.hex } : {}), ...(s.hex2 ? { hex2: s.hex2 } : {}) }));
 const BASE         = '';   // CMS paths already include images/
 const DEFAULT_ZONE = 7; // Pax Grinder — center of 3×5
 
@@ -203,6 +203,7 @@ const FS = `
   uniform sampler2D uTexB;
   uniform float uProgress;
   uniform vec3 uInk;
+  uniform vec3 uPaper; // second flash color (the light areas) — white unless chosen
   uniform float uFlash; // 1 = full ink-threshold flash, 0 = plain dissolve
   uniform vec2 uScaleA; // crop-to-fill (background-size: cover) per image
   uniform vec2 uScaleB;
@@ -234,7 +235,7 @@ const FS = `
     float n = (hash(vUv * 600.0 + vec2(p * 137.0)) - 0.5) * 0.03;
     float binary = step(thresh, lum + n);
     // Ink-on-paper: dark areas print in the incoming image's ink, light stays paper
-    vec3 threshed = mix(uInk, vec3(1.0), binary);
+    vec3 threshed = mix(uInk, uPaper, binary);
 
     // Flash — ramps in, holds through middle, ramps out. uFlash scales it to
     // zero on fast cursor sweeps, leaving just the dissolve.
@@ -255,7 +256,7 @@ function compileShader(type, src) {
   return s;
 }
 
-let uProgressLoc, uInkLoc, uFlashLoc, uScaleALoc, uScaleBLoc;
+let uProgressLoc, uInkLoc, uPaperLoc, uFlashLoc, uScaleALoc, uScaleBLoc;
 if (gl) {
   const prog = gl.createProgram();
   gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
@@ -275,10 +276,12 @@ if (gl) {
   gl.uniform1i(gl.getUniformLocation(prog, 'uTexB'), 1);
   uProgressLoc = gl.getUniformLocation(prog, 'uProgress');
   uInkLoc      = gl.getUniformLocation(prog, 'uInk');
+  uPaperLoc    = gl.getUniformLocation(prog, 'uPaper');
   uFlashLoc    = gl.getUniformLocation(prog, 'uFlash');
   uScaleALoc   = gl.getUniformLocation(prog, 'uScaleA');
   uScaleBLoc   = gl.getUniformLocation(prog, 'uScaleB');
   gl.uniform3f(uInkLoc, 0, 0, 0);
+  gl.uniform3f(uPaperLoc, 1, 1, 1);
   gl.uniform1f(uFlashLoc, 1);
 } else {
   // No WebGL: show the images as a plain cropped background swap
@@ -504,6 +507,8 @@ function startTransition(idx, f) {
   }
   texB = tex;
   if (s.ink) gl.uniform3f(uInkLoc, s.ink[0], s.ink[1], s.ink[2]);
+  const paper = s.hex2 ? hexToRgb(s.hex2) : [1, 1, 1];
+  gl.uniform3f(uPaperLoc, paper[0], paper[1], paper[2]);
   // Locked in at the start so a transition never morphs between dissolve and
   // flash halfway through — the timing rides along with it
   gl.uniform1f(uFlashLoc, f);
