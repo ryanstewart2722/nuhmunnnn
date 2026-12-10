@@ -85,6 +85,27 @@ window.SUPABASE = {
         if (t && t.card) { delete b.img; delete b.dark; delete b.title; delete b.year; delete b.client; }
       });
     });
+    // About sections: each has a layout (set from its title the first time).
+    //   two     name | name | detail      (Awards, Press, Credits)
+    //   contact label | address-or-link   (Contact)
+    //   grid3   names in three columns    (Clients)
+    //   three   name | city | years       (Work Experience)
+    // Contact rows that only had the address get a label in front of it.
+    var A = site && site.about;
+    if (A && A.sections) A.sections.forEach(function (sec) {
+      if (!sec.layout) {
+        var t = (sec.title || '').toLowerCase();
+        sec.layout = /contact/.test(t) ? 'contact' : /client/.test(t) ? 'grid3' : /experience|work/.test(t) ? 'three' : 'two';
+      }
+      if (sec.layout === 'contact') (sec.rows || []).forEach(function (r) {
+        if (r.a && !r.b) {
+          var v = r.a, h = (r.href || v).toLowerCase();
+          r.b = v;
+          r.a = /@/.test(v) || /^mailto:/.test(h) ? 'Email' : /linkedin/.test(h) ? 'LinkedIn' : /are\.na/.test(h) ? 'Are.na'
+              : /instagram/.test(h) ? 'Instagram' : /twitter|x\.com/.test(h) ? 'X' : 'Website';
+        }
+      });
+    });
     return site;
   };
   window.cmsNormalize(window.SITE);

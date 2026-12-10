@@ -240,7 +240,12 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 .sec:last-child .sec-pad { padding-bottom: 4px; }
 .bio p { text-indent: 0; }
 .bio p + p { margin-top: 13px; }
-.rows { display: grid; grid-template-columns: 61.5% 1fr; }
+/* Every dropdown uses the same three column lines, so they all align */
+.rows { display: grid; grid-template-columns: 35% 33% 32%; }
+.rows > * { min-width: 0; padding-right: 12px; overflow-wrap: anywhere; }
+.rows > .c3 { padding-right: 0; white-space: nowrap; overflow-wrap: normal; }
+.rows > .s12 { grid-column: 1 / span 2; }
+.rows > .s23 { grid-column: 2 / span 2; padding-right: 0; }
 .rows a { color: inherit; text-decoration: none; transition: opacity 0.2s; }
 .rows a:hover { opacity: 0.45; }
 
@@ -291,6 +296,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 
 @media (max-width: 760px) {
   #about-card { max-height: 45%; }
+  .rows > .c3 { white-space: normal; overflow-wrap: anywhere; } /* narrow card: a long role wraps instead of running off */
   #emoji-panel { height: 260px; }
   #emoji-grid { grid-template-columns: repeat(7, 1fr); }
 }
@@ -421,15 +427,33 @@ const card       = document.getElementById('about-card');
   if (!A) return;
   const e = cmsEsc;
   const bio = (A.bio || []).map(p => '<p>' + e(p) + '</p>').join('');
-  let html = '<section class="sec open" id="sec-about"><button class="sec-head" onclick="toggleSec(this)"><span>About</span><span class="sec-tog">(-)</span></button>' +
+  const aboutOpen = A.aboutOpen !== false;
+  let html = '<section class="sec' + (aboutOpen ? ' open' : '') + '" id="sec-about"><button class="sec-head" onclick="toggleSec(this)"><span>About</span><span class="sec-tog">' + (aboutOpen ? '(-)' : '(+)') + '</span></button>' +
     '<div class="sec-body"><div class="sec-inner"><div class="sec-pad bio">' + bio + '</div></div></div></section>';
   (A.sections || []).forEach(sec => {
-    const rows = (sec.rows || []).map(r => {
-      const href = r.href && /^(https?:|mailto:|tel:|\/)/.test(r.href) ? r.href : '';
-      const a = href ? '<a href="' + e(href) + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + e(r.a) + '</a>' : '<div>' + e(r.a) + '</div>';
-      return a + '<div>' + e(r.b) + '</div>';
+    // A link can be typed loosely: "name@x.com", "www.site.com", "site.com/x" all work
+    const linkOf = v => {
+      v = (v || '').trim();
+      if (!v) return '';
+      if (/^(https?:|mailto:|tel:|\/)/.test(v)) return v;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'mailto:' + v;
+      if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v)) return 'https://' + v;
+      return '';
+    };
+    const cell = (text, href, cls) => {
+      const c = cls ? ' class="' + cls + '"' : '';
+      if (!href) return '<div' + c + '>' + e(text) + '</div>';
+      return '<a' + c + ' href="' + e(href) + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + e(text) + '</a>';
+    };
+    const layout = sec.layout || 'two';
+    const rows = (sec.rows || []).filter(r => (r.a || '').trim() || (r.b || '').trim() || (r.c || '').trim()).map(r => {
+      const href = linkOf(r.href);
+      if (layout === 'grid3') return cell(r.a, href);
+      if (layout === 'contact') return '<div>' + e(r.a) + '</div>' + cell(r.b, href || linkOf(r.b), 's23');
+      if (layout === 'three') return cell(r.a, href) + '<div>' + e(r.c || '') + '</div><div class="c3">' + e(r.b) + '</div>';
+      return cell(r.a, href, 's12') + '<div class="c3">' + e(r.b) + '</div>';
     }).join('');
-    html += '<section class="sec"><button class="sec-head" onclick="toggleSec(this)"><span>' + e(sec.title) + '</span><span class="sec-tog">(+)</span></button>' +
+    html += '<section class="sec' + (sec.open ? ' open' : '') + '"><button class="sec-head" onclick="toggleSec(this)"><span>' + e(sec.title) + '</span><span class="sec-tog">' + (sec.open ? '(-)' : '(+)') + '</span></button>' +
       '<div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">' + rows + '</div></div></div></section>';
   });
   card.innerHTML = html;

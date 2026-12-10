@@ -155,6 +155,8 @@ select.box { appearance: none; -webkit-appearance: none; background: #fff url("d
 .rows-ed .r .icon-btn { margin-right: 4px; opacity: 0; }
 .rows-ed .r:hover .icon-btn { opacity: 1; }
 .rows-ed .grip { padding-left: 8px; cursor: grab; }
+.sec-opts { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; flex-wrap: wrap; }
+.sec-opts .muted { color: var(--muted); }
 .rows-ed .add-row { padding: 7px 9px; text-align: left; color: var(--muted); }
 .rows-ed .add-row:hover { color: var(--ink); background: var(--soft); }
 
@@ -817,13 +819,14 @@ function autoGrow(t) {
   return t;
 }
 function rowsEditor(rows, placeholders, opts = {}) {
+  const KEYS = opts.keys || ['a', 'b', 'href'];
   const box = el('div', { class: 'rows-ed' });
   const draw = () => {
     box.innerHTML = '';
     const list = el('div');
     rows.forEach((r, i) => {
-      const get = k => (Array.isArray(r) ? r[k] : r[['a', 'b', 'href'][k]]) || '';
-      const set = (k, v) => { if (Array.isArray(r)) r[k] = v; else r[['a', 'b', 'href'][k]] = v; changed(); };
+      const get = k => (Array.isArray(r) ? r[k] : r[KEYS[k]]) || '';
+      const set = (k, v) => { if (Array.isArray(r)) r[k] = v; else r[KEYS[k]] = v; changed(); };
       list.appendChild(el('div', { class: 'r' },
         el('span', { class: 'grip' }, '⋮⋮'),
         ...placeholders.map((ph, k) => el('input', { placeholder: ph, value: get(k), oninput: e => set(k, e.target.value) })),
@@ -831,7 +834,7 @@ function rowsEditor(rows, placeholders, opts = {}) {
     });
     sortable(list, { item: '.r', handle: '.grip', axis: 'y', onEnd: (a, b) => { moveItem(rows, a, b); changed(); draw(); } });
     box.appendChild(list);
-    box.appendChild(el('button', { class: 'add-row', onclick: () => { rows.push(opts.object ? { a: '', b: '', href: '' } : ['', '']); changed(); draw(); box.querySelector('.r:last-child input').focus(); } }, '+ Add row'));
+    box.appendChild(el('button', { class: 'add-row', onclick: () => { rows.push(opts.object ? { a: '', b: '', c: '', href: '' } : ['', '']); changed(); draw(); box.querySelector('.r:last-child input').focus(); } }, '+ Add row'));
   };
   draw();
   return box;
@@ -1216,6 +1219,13 @@ function renderHome(main) {
 }
 
 // ── About tab ───────────────────────────────────────────────────────
+// About section layouts: [id, label, field placeholders, which row fields they fill]
+const ABOUT_LAYOUTS = [
+  ['two',     'Name + detail',        ['Name', 'Year / detail (right column)', 'Link (optional)'],          ['a', 'b', 'href']],
+  ['contact', 'Label + link',         ['Label — Email, LinkedIn…', 'Address or link', 'Link if different (optional)'], ['a', 'b', 'href']],
+  ['grid3',   '3 columns of names',   ['Name', 'Website (optional)'],                                        ['a', 'href']],
+  ['three',   'Name + city + years',  ['Name', 'City — e.g. Brooklyn, NY', 'Years', 'Link (optional)'],     ['a', 'c', 'b', 'href']],
+];
 function renderAbout(main) {
   const A = site.about = site.about || { bio: [], sections: [] };
   const ed = el('section', { id: 'editor', class: 'col' });
@@ -1223,8 +1233,9 @@ function renderAbout(main) {
   ed.appendChild(el('h2', null, 'About', el('span', { class: 'grow' })));
   ed.appendChild(el('label', { class: 'field' }, el('span', null, 'Bio — leave a blank line between paragraphs'),
     autoGrow(el('textarea', { class: 'box', rows: 8, value: (A.bio || []).join('\n\n'), oninput: e => { A.bio = e.target.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean); changed(); } }))));
+  ed.appendChild(el('label', { class: 'check', style: 'margin:-4px 0 14px' }, el('input', { type: 'checkbox', checked: A.aboutOpen !== false, onchange: e => { A.aboutOpen = e.target.checked; changed(); } }), 'About opens by default'));
   ed.appendChild(el('h2', null, 'Sections', el('span', { class: 'grow' })));
-  ed.appendChild(el('p', { class: 'hint' }, 'Each one opens and closes on the about page. A row can link somewhere — an email (mailto:you@…) or a website (https://…). Drag a section by its title bar to move it.'));
+  ed.appendChild(el('p', { class: 'hint' }, 'Each one opens and closes on the about page, and they all share the same column lines. Pick a layout for each. Links can be typed simply — an email, www.site.com or a full https:// address. Drag a section by its title bar to move it.'));
   const list = el('div');
   A.sections.forEach((sec, i) => {
     list.appendChild(el('div', { class: 'sec-card' },
@@ -1232,7 +1243,12 @@ function renderAbout(main) {
         el('span', { class: 'grip' }, '⋮⋮'),
         el('input', { value: sec.title || '', placeholder: 'Section title', oninput: e => { sec.title = e.target.value; changed(); } }),
         el('button', { class: 'icon-btn del', title: 'Delete section', onclick: async () => { if (await modal('Delete the “' + (sec.title || 'untitled') + '” section?', [['Cancel', false], ['Delete', true, 'danger']])) { A.sections.splice(i, 1); changed(); render(); } } }, '×')),
-      rowsEditor(sec.rows = sec.rows || [], ['Text', 'Right column', 'Link (optional)'], { object: true })));
+      el('div', { class: 'sec-opts' },
+        el('span', { class: 'muted' }, 'Layout'),
+        seg(ABOUT_LAYOUTS.map(l => [l[0], l[1]]), sec.layout || 'two', v => { sec.layout = v; changed(); render(); }),
+        el('label', { class: 'check', style: 'margin-left:auto' }, el('input', { type: 'checkbox', checked: !!sec.open, onchange: e => { sec.open = e.target.checked; changed(); } }), 'Open by default')),
+      (() => { const L = ABOUT_LAYOUTS.find(l => l[0] === (sec.layout || 'two')) || ABOUT_LAYOUTS[0];
+        return rowsEditor(sec.rows = sec.rows || [], L[2], { object: true, keys: L[3] }); })()));
   });
   sortable(list, { item: '.sec-card', handle: '.head', axis: 'y', onEnd: (a, b) => { moveItem(A.sections, a, b); changed(); render(); } });
   ed.appendChild(list);
