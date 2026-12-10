@@ -1677,9 +1677,77 @@ function stopCamera() {
 }
 
 // ════════════════════════════════════════════════════════
-//  CAPTURE — composites frame + background + drawing + emojis
+//  CAPTURE — saves the whole screen as it looks: About text, toolbar,
+//  emoji keyboard / color picker if open, drawing, emojis, camera.
+//  Falls back to the simpler composite below if the screenshot fails.
 // ════════════════════════════════════════════════════════
+let shotLib = null;
+function loadShotLib() {
+  if (window.modernScreenshot) return Promise.resolve(window.modernScreenshot);
+  if (!shotLib) shotLib = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.0/dist/index.js';
+    sc.onload = () => res(window.modernScreenshot); sc.onerror = () => { shotLib = null; rej(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+  return shotLib;
+}
+function saveCanvas(out) {
+  const a = document.createElement('a');
+  a.download = 'naman-nanda.png';
+  a.href = out.toDataURL('image/png');
+  a.click();
+}
 async function capture() {
+  const btn = document.getElementById('capture-btn');
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Capturing…'; }
+  const clipBg = clip.style.background;
+  try {
+    const lib = await loadShotLib();
+    await document.fonts.ready;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight;
+    const r = clip.getBoundingClientRect();
+    const clipColor = getComputedStyle(clip).backgroundColor;
+    if (btn) btn.textContent = label; // the button shows normally in the picture
+    clip.style.background = 'transparent'; // camera (drawn separately) shows through
+    var selEl = document.querySelector('.placed-emoji.selected'); if (selEl) selEl.classList.remove('selected'); // no selection box in the picture
+    const ui = await lib.domToCanvas(document.body, {
+      width: W, height: H, scale: dpr,
+      filter: n => !(n.id === 'bg-video' || n.id === 'glass-cursor' || n.id === 'drag-ghost' || n.tagName === 'SCRIPT'),
+    });
+    clip.style.background = clipBg;
+    if (selEl) selEl.classList.add('selected');
+    const out = document.createElement('canvas');
+    out.width = Math.round(W * dpr); out.height = Math.round(H * dpr);
+    const o = out.getContext('2d');
+    o.scale(dpr, dpr);
+    o.fillStyle = getComputedStyle(document.getElementById('nav')).backgroundColor;
+    o.fillRect(0, 0, W, H);
+    o.fillStyle = clipColor;
+    o.fillRect(r.left, r.top, r.width, r.height);
+    if (camStream && bgVideo.readyState >= 2) {
+      const vw = bgVideo.videoWidth, vh = bgVideo.videoHeight;
+      const k = Math.max(r.width / vw, r.height / vh);
+      o.save();
+      o.beginPath(); o.rect(r.left, r.top, r.width, r.height); o.clip();
+      o.translate(r.left + r.width, r.top); o.scale(-1, 1);
+      o.drawImage(bgVideo, (r.width - vw * k) / 2, (r.height - vh * k) / 2, vw * k, vh * k);
+      o.restore();
+    }
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.drawImage(ui, 0, 0, out.width, out.height);
+    saveCanvas(out);
+  } catch (e) {
+    clip.style.background = clipBg;
+    await captureBasic();
+  } finally {
+    if (selEl && selectedEmoji && selectedEmoji.el === selEl) selEl.classList.add('selected');
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+async function captureBasic() {
   await document.fonts.ready;
   const dpr = window.devicePixelRatio || 1;
   const W = window.innerWidth, H = window.innerHeight;
@@ -1732,10 +1800,7 @@ async function capture() {
   o.font = '14px ABCDiatype, Arial, sans-serif';
   o.fillText('Naman Nanda', W / 2, 14);
 
-  const a = document.createElement('a');
-  a.download = 'naman-nanda.png';
-  a.href = out.toDataURL('image/png');
-  a.click();
+  saveCanvas(out);
 }
 
 // ════════════════════════════════════════════════════════
