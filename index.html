@@ -131,6 +131,16 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.4,0,0.2,1);
 }
 #cursor.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* Phones/touch: no cursor to hover with, so the pill sits in the bottom-left corner
+   (10px in from the white area, like the Work page's switch) and the images play
+   through on their own */
+/* Narrow footer: the image name sits on the right, beside the party button, so it
+   never runs into the copyright line */
+body.auto-play #status-bar { left: auto; right: 70px; transform: none; }
+body.auto-play #cursor {
+  left: 25px !important; top: auto !important; bottom: 38px;
+  transform: none; opacity: 1;
+}
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <script src="content/site.js"></script>
@@ -525,8 +535,28 @@ clip.addEventListener('click', () => {
   goTo('products.html');
 });
 
+// ── Phones / touch screens: play through every image on its own ──
+// Each image holds for 2s, then the same ink flash carries on to the next one, in
+// order, looping. The "Click to Enter →" pill sits in the bottom-left corner.
+const AUTO_PLAY = window.matchMedia('(hover: none), (max-width: 768px)').matches;
+const AUTO_HOLD_MS = 2000;
+if (AUTO_PLAY) {
+  document.body.classList.add('auto-play');
+  let at = DEFAULT_ZONE;
+  const advance = () => {
+    // next image in grid order that has loaded and isn't the one already showing
+    for (let k = 1; k <= SECTIONS.length; k++) {
+      const i = (at + k) % SECTIONS.length;
+      if (texCache[SECTIONS[i].file] && SECTIONS[i].file !== SECTIONS[shownIdx].file) { at = i; crossfadeTo(i); break; }
+    }
+    setTimeout(advance, AUTO_HOLD_MS + FLASH_MS);
+  };
+  setTimeout(advance, AUTO_HOLD_MS);
+}
+
 // The "Click to Enter →" pill follows the mouse everywhere on this page
 document.addEventListener('mousemove', (e) => {
+  if (AUTO_PLAY) return; // taps fire fake mouse moves — the pill stays put in its corner
   trackCursorSpeed(e); // must run before crossfadeTo — it picks flash vs dissolve
   cursorEl.style.left = e.clientX + 'px';
   cursorEl.style.top  = e.clientY + 'px';
