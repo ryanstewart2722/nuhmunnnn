@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Editor — Naman Nanda</title>
+<link rel="icon" type="image/png" href="./images/favicon.png">
+<style>
+@font-face { font-family: 'ABCDiatype'; src: url('./fonts/ABCDiatype-Regular.otf') format('opentype'); }
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --ink: #1a1a1a; --muted: rgba(0,0,0,0.45); --line: rgba(0,0,0,0.12); --frame: #D9D9D9;
+  --panel: #fff; --soft: #f4f4f4; --blue: #1e9be9; --red: #d9432f;
+}
+html, body { height: 100%; }
+body { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: var(--ink); background: var(--frame); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+input, textarea, select { background: transparent; border: 0; outline: 0; }
+.muted { color: var(--muted); }
+
+/* ── Top bar ── */
+#top { height: 44px; display: flex; align-items: center; gap: 24px; padding: 0 15px; }
+#top .brand { font-size: 14px; white-space: nowrap; }
+#tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.55); border-radius: 100px; padding: 3px; }
+#tabs button { padding: 5px 14px; border-radius: 100px; }
+#tabs button.on { background: var(--ink); color: #fff; }
+#top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+#save-state { color: var(--muted); margin-right: 6px; white-space: nowrap; }
+#save-state.dirty::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #f2a33a; margin-right: 6px; vertical-align: 1px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 100px; background: rgba(255,255,255,0.75); border: 0.5px solid rgba(0,0,0,0.2); white-space: nowrap; text-decoration: none; color: var(--ink); }
+.pill:hover { background: #fff; }
+.pill.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pill.primary:disabled { opacity: 0.3; cursor: default; }
+.pill.danger { color: var(--red); }
+#banner { display: none; margin: 0 15px 8px; padding: 9px 12px; border-radius: 8px; background: #fff3d6; color: #6b4a00; }
+#banner.show { display: block; }
+
+/* ── Main workspace ── */
+#main { position: absolute; top: 44px; left: 15px; right: 15px; bottom: 15px; display: flex; gap: 10px; }
+body.has-banner #main { top: 82px; }
+.col { background: var(--panel); border-radius: 10px; overflow-y: auto; scrollbar-width: thin; }
+#side { width: 210px; flex-shrink: 0; padding: 14px 10px; }
+#editor { width: 520px; flex-shrink: 0; padding: 18px 18px 60px; }
+#editor.wide { width: auto; flex: 1 1 60%; }
+#preview { flex: 1 1 0; min-width: 260px; display: flex; flex-direction: column; overflow: hidden; }
+#preview .bar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+#preview .bar .muted { margin-right: auto; }
+#frame-wrap { position: relative; flex: 1; overflow: hidden; background: var(--frame); }
+#frame-wrap iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #fff; }
+
+h2 { font-size: 12px; font-weight: normal; color: var(--muted); margin: 26px 0 10px; display: flex; align-items: center; gap: 8px; }
+h2:first-child { margin-top: 0; }
+h2 .grow { flex: 1; height: 1px; background: var(--line); }
+.hint { color: var(--muted); line-height: 1.45; margin: -4px 0 12px; }
+
+/* ── Side list (projects) ── */
+.side-title { color: var(--muted); padding: 0 6px 8px; }
+.proj { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 8px; cursor: pointer; user-select: none; }
+.proj:hover { background: var(--soft); }
+.proj.on { background: #ececec; }
+.proj .thumb { width: 34px; height: 34px; border-radius: 5px; background: #e5e5e5 center/cover; flex-shrink: 0; }
+.proj .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proj .slug { color: var(--muted); font-size: 11px; }
+.add-proj { margin: 8px 6px 0; width: calc(100% - 12px); justify-content: center; }
+
+/* ── Fields ── */
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field > span { color: var(--muted); }
+.box { border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; background: #fff; width: 100%; }
+.box:focus, .box:focus-within { border-color: rgba(0,0,0,0.4); }
+textarea.box { resize: vertical; line-height: 1.45; min-height: 64px; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+.title-input { font-size: 22px; padding: 2px 0 6px; width: 100%; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.title-input:focus { border-color: rgba(0,0,0,0.4); }
+.slug-box { display: flex; align-items: center; }
+.slug-box .pre { color: var(--muted); }
+.slug-box input { flex: 1; }
+select.box { appearance: none; -webkit-appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23999'/%3E%3C/svg%3E") no-repeat right 9px center; padding-right: 24px; cursor: pointer; }
+.seg { display: inline-flex; background: var(--soft); border-radius: 100px; padding: 2px; }
+.seg button { padding: 4px 10px; border-radius: 100px; color: var(--muted); }
+.seg button.on { background: #fff; color: var(--ink); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.2); }
+.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+
+/* ── Blocks ── */
+.blocks { display: flex; flex-direction: column; }
+.block { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.block-head { display: flex; align-items: center; gap: 9px; padding: 8px 10px; cursor: grab; user-select: none; }
+.block-head:active { cursor: grabbing; }
+.grip { color: rgba(0,0,0,0.3); letter-spacing: -2px; font-size: 13px; }
+.block-head svg { flex-shrink: 0; }
+.block-name { flex: 1; }
+.space-ctl { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.space-ctl input { width: 38px; text-align: right; border: 1px solid transparent; border-radius: 5px; padding: 2px 4px; }
+.space-ctl input:hover, .space-ctl input:focus { border-color: var(--line); }
+.icon-btn { width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.icon-btn:hover { background: var(--soft); color: var(--ink); }
+.icon-btn.del:hover { color: var(--red); }
+.block-body { padding: 2px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.block.collapsed .block-body { display: none; }
+
+.adder { position: relative; height: 18px; display: flex; align-items: center; justify-content: center; }
+.adder::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--blue); opacity: 0; transition: opacity 0.15s; }
+.adder button { position: relative; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: var(--muted); line-height: 1; opacity: 0; transition: opacity 0.15s; }
+.adder:hover::before, .adder:hover button { opacity: 1; }
+.adder:hover button { border-color: var(--blue); color: var(--blue); }
+.add-block-big { width: 100%; justify-content: center; padding: 12px; border-radius: 10px; border: 1px dashed rgba(0,0,0,0.25); background: #fff; margin-top: 4px; }
+.add-block-big:hover { border-color: var(--ink); }
+
+/* ── Image tiles ── */
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.tile-wrap { display: flex; flex-direction: column; gap: 5px; position: relative; }
+.tile { position: relative; border-radius: 6px; background: #eee center/cover no-repeat; overflow: hidden; cursor: pointer; }
+.tile.empty { background: repeating-linear-gradient(45deg, #f5f5f5 0 8px, #efefef 8px 16px); border: 1px dashed rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 6px; }
+.tile .over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); color: #fff; opacity: 0; transition: opacity 0.15s; }
+.tile:not(.empty):hover .over { opacity: 1; }
+.tile.drop { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tile.busy::after { content: 'Uploading…'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.8); color: var(--ink); }
+.tile video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.tile-x { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: var(--muted); display: none; align-items: center; justify-content: center; line-height: 1; z-index: 2; }
+.tile-wrap:hover .tile-x { display: inline-flex; }
+.tile-x:hover { color: var(--red); }
+.cap-input { border: 1px solid transparent; border-radius: 5px; padding: 3px 5px; margin: 0 -5px; color: var(--ink); }
+.cap-input::placeholder { color: rgba(0,0,0,0.3); }
+.cap-input:hover { border-color: var(--line); }
+.cap-input:focus { border-color: rgba(0,0,0,0.35); }
+.add-tile { border: 1px dashed rgba(0,0,0,0.25); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); background: #fff; }
+.add-tile:hover { border-color: var(--ink); color: var(--ink); }
+
+/* ── Rows editor (credits / awards / about) ── */
+.rows-ed { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.rows-ed .r { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.rows-ed .r:last-child { border-bottom: 0; }
+.rows-ed .r input { flex: 1; padding: 7px 9px; min-width: 0; }
+.rows-ed .r input + input { border-left: 1px solid var(--line); }
+.rows-ed .r .icon-btn { margin-right: 4px; opacity: 0; }
+.rows-ed .r:hover .icon-btn { opacity: 1; }
+.rows-ed .grip { padding-left: 8px; cursor: grab; }
+.rows-ed .add-row { padding: 7px 9px; text-align: left; color: var(--muted); }
+.rows-ed .add-row:hover { color: var(--ink); background: var(--soft); }
+
+
+/* ── Project view layout board ── */
+.pvb-wrap { max-width: 860px; }
+.pvb { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 8px; row-gap: 18px; user-select: none; touch-action: none; }
+.pvb-lane { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 8px; min-height: 56px; position: relative; z-index: 0; }
+.pvb-col { background: #f3f3f3; border-radius: 3px; }
+.pvb-lane.new .pvb-col { background: repeating-linear-gradient(45deg, #f6f6f6 0 6px, #f0f0f0 6px 12px); }
+.pvb-newlabel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
+.pvb-item { position: relative; z-index: 1; cursor: grab; padding: 4px; border-radius: 6px; }
+.pvb-item:hover { background: rgba(30,155,233,0.07); }
+.pvb-item.sel { box-shadow: 0 0 0 2px var(--blue); background: #fff; }
+.pvb-item.pv-drag { cursor: grabbing; z-index: 5; opacity: 0.85; box-shadow: 0 0 0 2px var(--blue), 0 6px 20px rgba(0,0,0,0.12); background: #fff; }
+.pvb-item.bad { box-shadow: 0 0 0 2px var(--red); background: #fff4f2; }
+.pvb.pv-drag .pvb-lane .pvb-col { background: #eaf5fd; }
+.pvb-img { width: 100%; background: #fafafa center/cover no-repeat; border-radius: 3px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.pvb-name { font-size: 11px; padding-top: 4px; border-top: 1px solid var(--ink); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pvb-insp { display: flex; gap: 18px; margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.pvb-insp-imgs { display: flex; gap: 10px; width: 230px; flex-shrink: 0; }
+.pvb-insp-imgs > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.pvb-insp-imgs small { color: var(--muted); }
+.pvb-insp-fields { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.pvb-ctl { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.pvb-ctl > span { width: 80px; color: var(--muted); }
+.pvb-modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.pvb-modal { background: #fff; border-radius: 12px; width: min(900px, 90vw); max-height: 80vh; overflow: auto; padding: 16px; }
+.pvb-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.pvb-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.pvb-pick-item { display: flex; flex-direction: column; gap: 5px; text-align: left; }
+.pvb-pick-item:hover .tile { outline: 2px solid var(--blue); }
+
+/* ── Work / Home grids ── */
+.hov-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 11px; white-space: nowrap; }
+.hov-row .tile-wrap { flex-shrink: 0; }
+.hov-row .tile.empty { font-size: 13px; }
+.linkish { color: var(--muted); text-decoration: underline; font-size: 11px; }
+.linkish:hover { color: var(--red); }
+.pgrid { display: grid; gap: 18px 14px; }
+.pcard { position: relative; user-select: none; }
+.pcard .tile { width: 100%; border-radius: 4px; }
+.pcard .rule { height: 1px; background: var(--ink); margin: 6px 0 4px; }
+.pcard input.n { width: 100%; padding: 2px 0; }
+.pcard .meta { display: flex; gap: 6px; }
+.pcard .meta input { width: 50%; color: var(--muted); padding: 2px 0; }
+.pcard select.box { margin-top: 6px; padding: 4px 22px 4px 7px; font-size: 11px; }
+.pcard .x { position: absolute; top: -7px; right: -7px; z-index: 3; }
+.pcard:hover .tile-x { display: inline-flex; }
+.pcard .badge { position: absolute; top: 6px; left: 6px; z-index: 2; background: var(--ink); color: #fff; border-radius: 100px; padding: 2px 8px; font-size: 11px; pointer-events: none; }
+.pcard .ink { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted); }
+.pcard .ink input[type=color] { width: 18px; height: 18px; border-radius: 50%; overflow: hidden; border: 1px solid var(--line); padding: 0; cursor: pointer; }
+.pcard .ink input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.pcard .ink input[type=color]::-webkit-color-swatch { border: 0; }
+.pcard.link-none .tile { opacity: 0.55; }
+.pair { display: flex; gap: 6px; }
+.pair > div { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.pair small { color: var(--muted); font-size: 10px; }
+
+/* ── About sections ── */
+.sec-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #fff; }
+.sec-card .head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: grab; }
+.sec-card .head input { flex: 1; font-size: 13px; padding: 3px 5px; border: 1px solid transparent; border-radius: 5px; }
+.sec-card .head input:hover, .sec-card .head input:focus { border-color: var(--line); }
+
+/* ── Dragging ── */
+.dragging { position: fixed !important; z-index: 1000; pointer-events: none; box-shadow: 0 14px 40px rgba(0,0,0,0.18); opacity: 0.95; }
+.placeholder { border: 1px dashed var(--blue) !important; background: rgba(30,155,233,0.06) !important; border-radius: 10px; }
+.placeholder > * { visibility: hidden; }
+
+/* ── Block picker ── */
+#picker-bg { position: fixed; inset: 0; z-index: 2000; display: none; background: rgba(0,0,0,0.12); }
+#picker-bg.show { display: block; }
+#picker { position: fixed; z-index: 2001; width: 460px; background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); display: none; }
+#picker.show { display: block; }
+#picker .ttl { color: var(--muted); margin-bottom: 10px; }
+#picker .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#picker .opt { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px 10px; border-radius: 9px; border: 1px solid var(--line); text-align: center; }
+#picker .opt:hover { border-color: var(--ink); background: var(--soft); }
+#picker .opt small { color: var(--muted); font-size: 10.5px; line-height: 1.3; }
+
+/* ── Modal ── */
+#modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.2); z-index: 3000; display: none; align-items: center; justify-content: center; }
+#modal-bg.show { display: flex; }
+#modal { background: #fff; border-radius: 12px; padding: 18px; width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+#modal p { line-height: 1.5; margin-bottom: 14px; }
+#modal .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+#toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 100px; opacity: 0; transition: all 0.25s; z-index: 4000; pointer-events: none; }
+#toast.show { opacity: 1; transform: translateX(-50%); }
+.empty-state { color: var(--muted); padding: 40px 10px; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<header id="top">
+  <div class="brand">Naman Nanda <span class="muted">Editor</span></div>
+  <div id="tabs">
+    <button data-tab="projects">Projects</button>
+    <button data-tab="work">Work</button>
+    <button data-tab="home">Home</button>
+    <button data-tab="about">About</button>
+  </div>
+  <div class="right">
+    <span id="save-state"></span>
+    <button id="discard-btn" class="pill" title="Throw away the draft and go back to what's live">Discard changes</button>
+    <a id="view-live" class="pill" href="/" target="_blank">View site ↗</a>
+    <button id="publish-btn" class="pill primary">Publish</button>
+  </div>
+</header>
+<div id="banner"></div>
+<main id="main"></main>
+
+<div id="picker-bg"></div>
+<div id="picker"><div class="ttl">Add a block</div><div class="grid"></div></div>
+<div id="modal-bg"><div id="modal"></div></div>
+<div id="toast"></div>
+<input type="file" id="file-input" hidden>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  STORE — the only part that talks to a backend.
+//  Local mode: the dev server (server.js) saves to content/draft.json,
+//  Publish writes content/site.js. Swap these for Supabase later.
+// ═══════════════════════════════════════════════════════════════════
+const Store = {
+  async load() {
+    const [d, p] = await Promise.all([fetch('/api/draft', { cache: 'no-store' }), fetch('/api/published', { cache: 'no-store' })]);
+    if (!d.ok || !(d.headers.get('content-type') || '').includes('json')) throw new Error('offline');
+    return { draft: await d.json(), published: await p.json() };
+  },
+  async loadReadOnly() {
+    const r = await fetch('/content/site.json', { cache: 'no-store' });
+    return r.json();
+  },
+  async saveDraft(site) {
+    const r = await fetch('/api/draft', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(site) });
+    if (!r.ok) throw new Error('save failed');
+  },
+  async publish() { const r = await fetch('/api/publish', { method: 'POST' }); if (!r.ok) throw new Error('publish failed'); },
+  async discard() { await fetch('/api/discard', { method: 'POST' }); },
+  async upload(blob, name) {
+    const r = await fetch('/api/upload?name=' + encodeURIComponent(name), { method: 'POST', body: blob });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'upload failed');
+    return (await r.json()).src;
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════════
+let site = null, published = null, canSave = true;
+const ui = { tab: 'projects', slug: null, collapsed: new Set() };
+const $ = s => document.querySelector(s);
+const uid = () => 'b' + Math.random().toString(36).slice(2, 9);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') typeof v === 'string' ? (e.style.cssText = v) : Object.assign(e.style, v);
+    else if (k === 'value') e.value = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(c => c != null && c !== false && e.appendChild(typeof c === 'object' ? c : document.createTextNode(c)));
+  return e;
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function modal(html, buttons) {
+  return new Promise(res => {
+    const m = $('#modal'); m.innerHTML = '';
+    m.appendChild(el('p', { html }));
+    const btns = el('div', { class: 'btns' });
+    buttons.forEach(([label, val, cls]) => btns.appendChild(el('button', { class: 'pill ' + (cls || ''), onclick: () => { $('#modal-bg').classList.remove('show'); res(val); } }, label)));
+    m.appendChild(btns);
+    $('#modal-bg').classList.add('show');
+  });
+}
+const slugify = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+// ═══════════════════════════════════════════════════════════════════
+//  SAVE / PUBLISH
+// ═══════════════════════════════════════════════════════════════════
+let saveTimer = null, saving = false, pendingSave = false;
+function changed(opts = {}) {
+  if (ui.tab === 'projects') pushProjectPreview();
+  if (!canSave) { updateState('Read-only — changes won’t be saved'); return; }
+  updateState('Saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, opts.now ? 0 : 450);
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!canSave) return;
+  if (saving) { pendingSave = true; return; }
+  saving = true;
+  try { await Store.saveDraft(site); updateState(); if (ui.tab !== 'projects') reloadPreview(); }
+  catch (e) { updateState('Couldn’t save — is the local server running?'); }
+  saving = false;
+  if (pendingSave) { pendingSave = false; saveNow(); }
+}
+function isDirty() { return JSON.stringify(site) !== JSON.stringify(published); }
+function updateState(text) {
+  const s = $('#save-state');
+  const dirty = isDirty();
+  s.classList.toggle('dirty', dirty && !text);
+  s.textContent = text || (dirty ? 'Draft saved — not live yet' : 'Everything is live');
+  $('#publish-btn').disabled = !dirty || !canSave;
+  $('#discard-btn').style.display = dirty && canSave ? '' : 'none';
+}
+$('#publish-btn').onclick = async () => {
+  const ok = await modal('Publish all draft changes to the live site?', [['Cancel', false], ['Publish', true, 'primary']]);
+  if (!ok) return;
+  await saveNow();
+  try { await Store.publish(); published = clone(site); updateState(); toast('Published'); reloadPreview(); }
+  catch (e) { toast('Publish failed'); }
+};
+$('#discard-btn').onclick = async () => {
+  const ok = await modal('Throw away all unpublished changes? The editor will go back to what’s live now.', [['Keep editing', false], ['Discard changes', true, 'danger']]);
+  if (!ok) return;
+  await Store.discard();
+  site = clone(published);
+  if (!site.projects[ui.slug]) ui.slug = site.projectOrder[0];
+  render(); updateState(); toast('Changes discarded');
+};
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); saveNow(); }
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  IMAGES — resize + compress in the browser, then upload
+// ═══════════════════════════════════════════════════════════════════
+const MAX_EDGE = 2800;
+async function prepareImage(file) {
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
+    const dims = await new Promise(r => { const i = new Image(); i.onload = () => r({ w: i.naturalWidth, h: i.naturalHeight }); i.src = URL.createObjectURL(file); });
+    return { blob: file, name: file.name, ...dims };
+  }
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0, w, h);
+  let alpha = false;
+  if (file.type === 'image/png' || file.type === 'image/webp') {
+    const d = ctx.getImageData(0, 0, w, h).data, step = Math.max(4, Math.floor(d.length / 4 / 40000)) * 4;
+    for (let i = 3; i < d.length; i += step) if (d[i] < 250) { alpha = true; break; }
+  }
+  const type = alpha ? 'image/png' : 'image/jpeg';
+  let blob = await new Promise(r => c.toBlob(r, type, 0.86));
+  const base = file.name.replace(/\.[^.]+$/, '');
+  if (s === 1 && file.size < blob.size && (file.type === type)) blob = file;
+  return { blob, w, h, name: base + (alpha ? '.png' : '.jpg') };
+}
+async function uploadFile(file) {
+  if (!canSave) { toast('Uploading works on the local editor for now'); throw new Error('readonly'); }
+  if (file.type.startsWith('video/')) {
+    if (file.size > 80e6) toast('Large video — this may take a moment');
+    const dims = await new Promise(r => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => r({ w: v.videoWidth, h: v.videoHeight }); v.onerror = () => r({}); v.src = URL.createObjectURL(file); });
+    const src = await Store.upload(file, file.name);
+    return { src, ...dims };
+  }
+  if (!file.type.startsWith('image/')) { toast('That file isn’t an image'); throw new Error('type'); }
+  const p = await prepareImage(file);
+  const src = await Store.upload(p.blob, p.name);
+  return { src, w: p.w, h: p.h };
+}
+function pickFiles({ multiple, accept = 'image/*' } = {}) {
+  return new Promise(res => {
+    const inp = $('#file-input');
+    inp.value = ''; inp.multiple = !!multiple; inp.accept = accept;
+    inp.onchange = () => res([...inp.files]);
+    inp.click();
+  });
+}
+
+// Image tile: click to choose, drop a file to replace, × to remove
+function tile(im, { w, ratio, onSet, onRemove, video, label, captionKey = 'caption', noCaption, onCaption }) {
+  const t = el('div', { class: 'tile' + (im && im.src ? '' : ' empty'), style: { width: w ? w + 'px' : '100%', aspectRatio: ratio || (im && im.w ? im.w + '/' + im.h : '4/5') } });
+  if (im && im.src) {
+    if (video) t.appendChild(el('video', { src: im.src, muted: true, autoplay: true, loop: true, playsinline: true }));
+    else t.style.backgroundImage = 'url("' + im.src + '")';
+    t.appendChild(el('div', { class: 'over' }, video ? 'Replace video' : 'Replace'));
+  } else t.textContent = label || (video ? '+ Add video' : '+ Add image');
+  const accept = video ? 'video/*' : 'image/*';
+  const take = async file => {
+    t.classList.add('busy');
+    try { const r = await uploadFile(file); onSet(r); } catch (e) { if (e.message !== 'readonly' && e.message !== 'type') toast('Upload failed: ' + e.message); }
+    t.classList.remove('busy');
+  };
+  t.addEventListener('click', async () => { if (t._dragged) return; const [f] = await pickFiles({ accept }); if (f) take(f); });
+  t.addEventListener('dragover', e => { e.preventDefault(); t.classList.add('drop'); });
+  t.addEventListener('dragleave', () => t.classList.remove('drop'));
+  t.addEventListener('drop', e => { e.preventDefault(); t.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) take(f); });
+  const wrap = el('div', { class: 'tile-wrap', style: { width: w ? w + 'px' : '100%' } }, t);
+  if (onRemove) wrap.appendChild(el('button', { class: 'tile-x', title: 'Remove', onclick: e => { e.stopPropagation(); onRemove(); } }, '×'));
+  if (!noCaption && im) {
+    wrap.appendChild(el('input', { class: 'cap-input', placeholder: 'Caption (optional)', value: im[captionKey] || '', oninput: e => { im[captionKey] = e.target.value; onCaption ? onCaption() : changed(); } }));
+  }
+  return wrap;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  DRAG TO REORDER — works for lists and grids
+// ═══════════════════════════════════════════════════════════════════
+function sortable(container, { item, handle, onEnd, axis = 'grid' }) {
+  container.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const it = e.target.closest(item);
+    if (!it || it.parentElement !== container) return;
+    if (handle && !e.target.closest(handle)) return;
+    if (e.target.closest('input, textarea, select, button, .tile-x, a')) return;
+    const sx = e.clientX, sy = e.clientY;
+    let started = false, ph, ox, oy, from;
+    const items = () => [...container.children].filter(c => c.matches(item) && c !== it);
+    const move = ev => {
+      if (!started) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        started = true;
+        from = [...container.children].filter(c => c.matches(item)).indexOf(it);
+        const r = it.getBoundingClientRect();
+        ox = sx - r.left; oy = sy - r.top;
+        ph = it.cloneNode(true); ph.classList.add('placeholder');
+        ph.style.width = r.width + 'px'; ph.style.height = r.height + 'px';
+        it.after(ph);
+        Object.assign(it.style, { width: r.width + 'px', height: r.height + 'px', left: r.left + 'px', top: r.top + 'px' });
+        it.classList.add('dragging');
+        it.querySelectorAll('.tile').forEach(t => (t._dragged = true));
+        document.body.style.cursor = 'grabbing';
+      }
+      it.style.left = ev.clientX - ox + 'px';
+      it.style.top = ev.clientY - oy + 'px';
+      // auto-scroll the scrolling column
+      const sc = container.closest('.col');
+      if (sc) { const r = sc.getBoundingClientRect(); if (ev.clientY < r.top + 50) sc.scrollTop -= 12; else if (ev.clientY > r.bottom - 50) sc.scrollTop += 12; }
+      let best = null, bestD = Infinity, after = false;
+      for (const c of items()) {
+        if (c === ph) continue;
+        const r = c.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const d = axis === 'y' ? Math.abs(ev.clientY - cy) : Math.hypot(ev.clientX - cx, (ev.clientY - cy) * 1.4);
+        if (d < bestD) { bestD = d; best = c; after = axis === 'y' ? ev.clientY > cy : (ev.clientX > cx || ev.clientY > r.bottom); }
+      }
+      if (best) { if (after) { if (best.nextSibling !== ph) best.after(ph); } else if (best.previousSibling !== ph) best.before(ph); }
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      if (!started) return;
+      document.body.style.cursor = '';
+      ph.replaceWith(it);
+      it.classList.remove('dragging');
+      Object.assign(it.style, { width: '', height: '', left: '', top: '' });
+      setTimeout(() => it.querySelectorAll('.tile').forEach(t => (t._dragged = false)), 0);
+      const to = [...container.children].filter(c => c.matches(item)).indexOf(it);
+      if (to !== from) onEnd(from, to);
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  });
+}
+const moveItem = (arr, from, to) => { const [x] = arr.splice(from, 1); arr.splice(to, 0, x); };
+
+// ═══════════════════════════════════════════════════════════════════
+//  BLOCK TYPES
+// ═══════════════════════════════════════════════════════════════════
+const R = (x, y, w, h, o = 0.18) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#1a1a1a" fill-opacity="${o}"/>`;
+const L = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="1.6" rx=".8" fill="#1a1a1a" fill-opacity=".35"/>`;
+const svg = (inner, s = 1) => `<svg width="${46 * s}" height="${30 * s}" viewBox="0 0 46 30" fill="none">${inner}</svg>`;
+const TYPES = {
+  single:            { name: '1 vertical image',    desc: 'Centered portrait',            icon: R(16, 2, 14, 20) + L(18, 25, 10) },
+  two:               { name: '2 vertical images',   desc: 'Side by side',                 icon: R(3, 2, 19, 21) + R(24, 2, 19, 21) + L(3, 26, 8) + L(24, 26, 8) },
+  stagger:           { name: '2 small images',      desc: 'Smaller pair, spread apart',   icon: R(7, 3, 12, 16) + R(27, 3, 12, 16) + L(7, 25, 8) + L(27, 25, 8) },
+  full:              { name: 'Full-width image',    desc: 'Horizontal, wall to wall',     icon: R(2, 3, 42, 20) + L(2, 26, 10) },
+  'single-slideshow':{ name: 'Vertical slideshow',  desc: 'Click through portraits',      icon: R(16, 2, 14, 20) + R(12, 5, 3, 14, .08) + R(31, 5, 3, 14, .08) + L(18, 25, 10) },
+  'full-slideshow':  { name: 'Full-width slideshow',desc: 'Click through wide images',    icon: R(2, 3, 42, 20) + `<circle cx="19" cy="27" r="1.3" fill="#1a1a1a" fill-opacity=".6"/><circle cx="23" cy="27" r="1.3" fill="#1a1a1a" fill-opacity=".25"/><circle cx="27" cy="27" r="1.3" fill="#1a1a1a" fill-opacity=".25"/>` },
+  strip:             { name: 'Image strip',         desc: 'Row of small images',          icon: R(2, 9, 8, 11) + R(12, 9, 14, 11) + R(28, 9, 7, 11) + R(37, 9, 7, 11) },
+  video:             { name: 'Video',               desc: 'Plays on its own, muted',      icon: R(2, 3, 42, 22) + '<path d="M20 9.5v9l7.5-4.5z" fill="#fff"/>' },
+  text:              { name: 'Text paragraph',      desc: 'A few lines of writing',       icon: L(4, 7, 38) + L(4, 12, 38) + L(4, 17, 38) + L(4, 22, 24) },
+  label:             { name: 'Heading',             desc: 'e.g. “Behind the Scenes:”',     icon: `<rect x="4" y="12" width="24" height="4" rx="1" fill="#1a1a1a" fill-opacity=".55"/>` },
+  next:              { name: 'Next project',        desc: 'Wide card linking onward',     icon: R(2, 9, 42, 17, .7) + L(2, 4, 12) + '<rect x="5" y="12" width="10" height="1.6" rx=".8" fill="#fff"/>' },
+};
+const PICKER_ORDER = ['single', 'two', 'full', 'single-slideshow', 'full-slideshow', 'stagger', 'strip', 'video', 'text', 'label', 'next'];
+const emptyImg = () => ({ src: '', caption: '' });
+function newBlock(type) {
+  const b = { id: uid(), type, space: 60 };
+  if (type === 'single' || type === 'full') b.images = [emptyImg()];
+  if (type === 'two' || type === 'stagger') b.images = [emptyImg(), emptyImg()];
+  if (type.endsWith('slideshow') || type === 'strip') b.images = [];
+  if (type === 'strip') b.space = 24;
+  if (type === 'text') { b.text = ''; b.align = 'left'; }
+  if (type === 'label') { b.text = 'Behind the Scenes:'; b.space = 50; }
+  if (type === 'video') { b.video = { src: '', caption: '' }; b.layout = 'full'; }
+  if (type === 'next') {
+    const other = site.projectOrder.find(s => s !== ui.slug) || '';
+    Object.assign(b, { label: 'Next Project', project: other, img: { src: '' }, title: '', year: '', client: '', dark: false, height: 306, space: 100 });
+  }
+  return b;
+}
+
+// Block picker popover
+let pickerCb = null;
+(function buildPicker() {
+  const g = $('#picker .grid');
+  PICKER_ORDER.forEach(t => g.appendChild(el('button', { class: 'opt', onclick: () => { closePicker(); pickerCb && pickerCb(t); } },
+    el('span', { html: svg(TYPES[t].icon, 1.25) }), el('span', null, TYPES[t].name), el('small', null, TYPES[t].desc))));
+  $('#picker-bg').onclick = closePicker;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+})();
+function openPicker(anchor, cb) {
+  pickerCb = cb;
+  const p = $('#picker'), r = anchor.getBoundingClientRect();
+  p.classList.add('show'); $('#picker-bg').classList.add('show');
+  const ph = p.offsetHeight;
+  p.style.left = Math.min(window.innerWidth - 475, Math.max(15, r.left + r.width / 2 - 230)) + 'px';
+  p.style.top = (r.bottom + 8 + ph > window.innerHeight ? Math.max(15, r.top - ph - 8) : r.bottom + 8) + 'px';
+}
+function closePicker() { $('#picker').classList.remove('show'); $('#picker-bg').classList.remove('show'); }
+
+// ═══════════════════════════════════════════════════════════════════
+//  PREVIEW
+// ═══════════════════════════════════════════════════════════════════
+let frame = null, frameReady = false;
+function previewPane(url, label) {
+  const wrap = el('div', { id: 'frame-wrap' });
+  frame = el('iframe', { src: url, title: 'Preview' });
+  frameReady = false;
+  wrap.appendChild(frame);
+  const pane = el('section', { id: 'preview', class: 'col' },
+    el('div', { class: 'bar' }, el('span', { class: 'muted' }, label), el('a', { class: 'pill', href: url, target: '_blank' }, 'Open draft ↗')),
+    wrap);
+  new ResizeObserver(fitFrame).observe(wrap);
+  return pane;
+}
+function fitFrame() {
+  const wrap = $('#frame-wrap'); if (!wrap || !frame) return;
+  const W = 1440, s = wrap.clientWidth / W;
+  frame.style.width = W + 'px';
+  frame.style.height = wrap.clientHeight / s + 'px';
+  frame.style.transform = 'scale(' + s + ')';
+}
+function reloadPreview() { if (frame) { try { frame.contentWindow.location.reload(); } catch (e) { frame.src = frame.src; } } }
+function pushProjectPreview() {
+  if (!frame || !frameReady || !ui.slug) return;
+  frame.contentWindow.postMessage({ type: 'cms-project', project: site.projects[ui.slug], site }, location.origin);
+}
+function scrollPreviewTo(i) {
+  if (frame && frameReady) frame.contentWindow.postMessage({ type: 'cms-scroll', index: i }, location.origin);
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'cms-ready') { frameReady = true; pushProjectPreview(); }
+});
+
+// ═══════════════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════════════
+function render() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  const main = $('#main');
+  const keep = $('#editor') ? $('#editor').scrollTop : 0;
+  main.innerHTML = '';
+  frame = null;
+  ({ projects: renderProjects, work: renderWork, home: renderHome, about: renderAbout })[ui.tab](main);
+  if ($('#editor') && render._sameView === ui.tab + ui.slug) $('#editor').scrollTop = keep;
+  render._sameView = ui.tab + ui.slug;
+  fitFrame();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; location.hash = ui.tab + (ui.tab === 'projects' && ui.slug ? '/' + ui.slug : ''); render(); });
+
+// ── Projects tab ────────────────────────────────────────────────────
+function projectThumb(p) {
+  for (const b of p.blocks || []) { const im = (b.images || []).find(i => i && i.src); if (im) return im.src; }
+  return '';
+}
+function renderProjects(main) {
+  if (!site.projects[ui.slug]) ui.slug = site.projectOrder[0] || null;
+
+  const side = el('aside', { id: 'side', class: 'col' }, el('div', { class: 'side-title' }, 'Projects'));
+  const list = el('div');
+  site.projectOrder.forEach(slug => {
+    const p = site.projects[slug];
+    const th = projectThumb(p);
+    list.appendChild(el('div', { class: 'proj' + (slug === ui.slug ? ' on' : ''), onclick: () => { ui.slug = slug; location.hash = 'projects/' + slug; render(); } },
+      el('div', { class: 'thumb', style: th ? { backgroundImage: 'url("' + th + '")' } : null }),
+      el('div', { style: 'min-width:0' }, el('div', { class: 'name' }, p.title || 'Untitled'), el('div', { class: 'slug' }, '/p/' + slug))));
+  });
+  sortable(list, { item: '.proj', axis: 'y', onEnd: (a, b) => { moveItem(site.projectOrder, a, b); changed(); render(); } });
+  side.appendChild(list);
+  side.appendChild(el('button', { class: 'pill add-proj', onclick: newProject }, '+ New project'));
+  main.appendChild(side);
+
+  const ed = el('section', { id: 'editor', class: 'col' });
+  main.appendChild(ed);
+  if (!ui.slug) { ed.appendChild(el('div', { class: 'empty-state' }, 'No projects yet.', el('br'), 'Click “New project” to start one.')); return; }
+  const p = site.projects[ui.slug];
+
+  // Details
+  ed.appendChild(el('input', { class: 'title-input', value: p.title || '', placeholder: 'Project title', oninput: e => {
+    const old = p.title; p.title = e.target.value;
+    if (p._autoSlug !== false && slugify(old) === ui.slug && slugify(p.title)) renameSlug(ui.slug, uniqueSlug(slugify(p.title), ui.slug), true);
+    document.querySelector('.proj.on .name').textContent = p.title || 'Untitled';
+    changed();
+  } }));
+  const slugInput = el('input', { value: ui.slug, spellcheck: 'false', onchange: e => {
+    const want = uniqueSlug(slugify(e.target.value), ui.slug);
+    if (!want) { e.target.value = ui.slug; return; }
+    p._autoSlug = false;
+    renameSlug(ui.slug, want); e.target.value = want; render();
+  } });
+  ed.appendChild(el('label', { class: 'field' }, el('span', null, 'Page address'), el('div', { class: 'box slug-box' }, el('span', { class: 'pre' }, location.host + '/p/'), slugInput)));
+  ed.appendChild(el('div', { class: 'row' },
+    el('label', { class: 'field' }, el('span', null, 'Year'), el('input', { class: 'box', value: p.year || '', oninput: e => { p.year = e.target.value; changed(); } })),
+    el('label', { class: 'field' }, el('span', null, 'Client'), el('input', { class: 'box', value: p.client || '', oninput: e => { p.client = e.target.value; changed(); } }))));
+
+  // Blocks
+  ed.appendChild(el('h2', null, 'Page — top to bottom', el('span', { class: 'grow' }), el('span', null, (p.blocks || []).length + ' blocks')));
+  ed.appendChild(el('p', { class: 'hint' }, 'Drag a block by its top bar to move it. Click an image to replace it, or drop a file onto it. Click a block’s name to find it in the preview.'));
+  const blocks = el('div', { class: 'blocks' });
+  const insertAt = (i, anchor) => openPicker(anchor, t => { const nb = newBlock(t); if (i === 0 && !p.blocks.length) nb.space = 56; p.blocks.splice(i, 0, nb); changed(); render(); setTimeout(() => scrollPreviewTo(i), 300); });
+  (p.blocks || []).forEach((b, i) => {
+    const adder = el('div', { class: 'adder' }); const ab = el('button', { title: 'Add a block here', onclick: () => insertAt(i, ab) }, '+'); adder.appendChild(ab);
+    blocks.appendChild(adder);
+    blocks.appendChild(blockCard(p, b, i));
+  });
+  sortable(blocks, { item: '.block', handle: '.block-head', axis: 'y', onEnd: (a, b) => { moveItem(p.blocks, a, b); changed(); render(); setTimeout(() => scrollPreviewTo(b), 200); } });
+  ed.appendChild(blocks);
+  const big = el('button', { class: 'pill add-block-big', onclick: () => insertAt(p.blocks.length, big) }, '+ Add block');
+  ed.appendChild(big);
+
+  // Info card
+  ed.appendChild(el('h2', null, 'Info card', el('span', { class: 'grow' })));
+  ed.appendChild(el('p', { class: 'hint' }, 'The glass card in the top right of the project page.'));
+  ed.appendChild(el('label', { class: 'field' }, el('span', null, 'Description — leave a blank line between paragraphs'),
+    autoGrow(el('textarea', { class: 'box', rows: 6, value: (p.description || []).join('\n\n'), oninput: e => { p.description = e.target.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean); changed(); } }))));
+  ed.appendChild(el('div', { class: 'field' }, el('span', null, 'Credits'), rowsEditor(p.credits = p.credits || [], ['Name', 'Role'])));
+  ed.appendChild(el('div', { class: 'field' }, el('span', null, 'Awards'), rowsEditor(p.awards = p.awards || [], ['Award', 'Year'])));
+  const al = p.alsoLike = p.alsoLike || { project: '', img: '' };
+  const alBody = el('div', { class: 'row', style: 'align-items:flex-start' });
+  alBody.appendChild(tile(al.img ? { src: al.img } : null, { w: 110, ratio: '200/239', noCaption: true, onSet: r => { al.img = r.src; changed(); render(); } }));
+  alBody.appendChild(el('div', null,
+    el('label', { class: 'field' }, el('span', null, 'Links to'), projectSelect(al.project, v => { al.project = v; changed(); render(); }, true)),
+    el('label', { class: 'field' }, el('span', null, 'Title shown'), el('input', { class: 'box', value: al.title || '', placeholder: (site.projects[al.project] || {}).title || '', oninput: e => { al.title = e.target.value; changed(); } })),
+  ));
+  ed.appendChild(el('div', { class: 'field' }, el('span', null, 'You might also like'), alBody));
+
+  ed.appendChild(el('h2', null, el('span', { class: 'grow' })));
+  ed.appendChild(el('button', { class: 'pill danger', onclick: deleteProject }, 'Delete this project'));
+
+  main.appendChild(previewPane('/p/' + encodeURIComponent(ui.slug) + '?draft=1', 'Preview — draft, as it looks on a laptop'));
+}
+
+function projectSelect(value, onChange, allowNone, extra) {
+  const s = el('select', { class: 'box', onchange: e => onChange(e.target.value) });
+  if (allowNone) s.appendChild(el('option', { value: '' }, allowNone === true ? '— None —' : allowNone));
+  (extra || []).forEach(([v, l]) => s.appendChild(el('option', { value: v }, l)));
+  site.projectOrder.forEach(slug => s.appendChild(el('option', { value: slug }, site.projects[slug].title || slug)));
+  s.value = value || '';
+  return s;
+}
+function autoGrow(t) {
+  const fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+  t.addEventListener('input', fit); requestAnimationFrame(fit);
+  return t;
+}
+function rowsEditor(rows, placeholders, opts = {}) {
+  const box = el('div', { class: 'rows-ed' });
+  const draw = () => {
+    box.innerHTML = '';
+    const list = el('div');
+    rows.forEach((r, i) => {
+      const get = k => (Array.isArray(r) ? r[k] : r[['a', 'b', 'href'][k]]) || '';
+      const set = (k, v) => { if (Array.isArray(r)) r[k] = v; else r[['a', 'b', 'href'][k]] = v; changed(); };
+      list.appendChild(el('div', { class: 'r' },
+        el('span', { class: 'grip' }, '⋮⋮'),
+        ...placeholders.map((ph, k) => el('input', { placeholder: ph, value: get(k), oninput: e => set(k, e.target.value) })),
+        el('button', { class: 'icon-btn del', title: 'Remove row', onclick: () => { rows.splice(i, 1); changed(); draw(); } }, '×')));
+    });
+    sortable(list, { item: '.r', handle: '.grip', axis: 'y', onEnd: (a, b) => { moveItem(rows, a, b); changed(); draw(); } });
+    box.appendChild(list);
+    box.appendChild(el('button', { class: 'add-row', onclick: () => { rows.push(opts.object ? { a: '', b: '', href: '' } : ['', '']); changed(); draw(); box.querySelector('.r:last-child input').focus(); } }, '+ Add row'));
+  };
+  draw();
+  return box;
+}
+
+function blockCard(p, b, i) {
+  const T = TYPES[b.type] || { name: b.type, icon: '' };
+  const head = el('div', { class: 'block-head', onclick: e => { if (!e.target.closest('input,button')) scrollPreviewTo(i); } },
+    el('span', { class: 'grip' }, '⋮⋮'),
+    el('span', { html: svg(T.icon) }),
+    el('span', { class: 'block-name' }, T.name),
+    el('label', { class: 'space-ctl', title: 'Space above this block' }, '↕', el('input', { type: 'number', min: 0, max: 600, step: 5, value: b.space == null ? 60 : b.space, oninput: e => { b.space = Math.max(0, +e.target.value || 0); changed(); } })),
+    el('button', { class: 'icon-btn', title: ui.collapsed.has(b.id) ? 'Expand' : 'Collapse', onclick: () => { ui.collapsed.has(b.id) ? ui.collapsed.delete(b.id) : ui.collapsed.add(b.id); render(); } }, ui.collapsed.has(b.id) ? '▸' : '▾'),
+    el('button', { class: 'icon-btn', title: 'Duplicate', onclick: () => { const c = clone(b); c.id = uid(); p.blocks.splice(i + 1, 0, c); changed(); render(); } }, '⧉'),
+    el('button', { class: 'icon-btn del', title: 'Delete block', onclick: async () => {
+      if (await modal('Delete this “' + T.name + '” block?', [['Cancel', false], ['Delete', true, 'danger']])) { p.blocks.splice(i, 1); changed(); render(); }
+    } }, '×'));
+  const body = el('div', { class: 'block-body' });
+  const rerender = () => { changed(); render(); };
+  const imgs = b.images = b.images || (b.type === 'video' || b.type === 'text' || b.type === 'label' || b.type === 'next' ? undefined : []);
+
+  if (b.type === 'single' || b.type === 'full') {
+    const full = b.type === 'full';
+    body.appendChild(el('div', { class: 'tiles' }, tile(imgs[0] = imgs[0] || emptyImg(), { w: full ? 470 : 200, ratio: imgs[0].w ? null : (full ? '1418/726' : '709/906'), onSet: r => { Object.assign(imgs[0], r); rerender(); } })));
+    if (full) body.appendChild(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!b.edge, onchange: e => { b.edge = e.target.checked; changed(); } }), 'Edge to edge (no white margin at the sides)'));
+  }
+  if (b.type === 'two' || b.type === 'stagger') {
+    while (imgs.length < 2) imgs.push(emptyImg());
+    body.appendChild(el('div', { class: 'tiles' }, [0, 1].map(k => tile(imgs[k], { w: 200, ratio: b.type === 'two' ? '709/906' : '527/673', onSet: r => { Object.assign(imgs[k], r); rerender(); } }))));
+  }
+  if (b.type.endsWith('slideshow') || b.type === 'strip') {
+    const wide = b.type === 'full-slideshow', strip = b.type === 'strip';
+    const tw = wide ? 150 : strip ? 110 : 96, ratio = wide ? '1398/906' : strip ? null : '709/906';
+    const row = el('div', { class: 'tiles' });
+    imgs.forEach((im, k) => row.appendChild(tile(im, { w: tw, ratio: ratio || (im.w ? im.w + '/' + im.h : '4/3'), onSet: r => { Object.assign(im, r); rerender(); }, onRemove: () => { imgs.splice(k, 1); rerender(); } })));
+    const addT = el('button', { class: 'add-tile', style: { width: tw + 'px', aspectRatio: ratio || '4/3' }, onclick: async () => {
+      const files = await pickFiles({ multiple: true });
+      if (!files.length) return;
+      addT.textContent = 'Uploading ' + files.length + '…';
+      for (const f of files) { try { imgs.push({ caption: '', ...(await uploadFile(f)) }); } catch (e) {} }
+      rerender();
+    } }, '+ Add images');
+    row.appendChild(addT);
+    sortable(row, { item: '.tile-wrap', onEnd: (a, c) => { moveItem(imgs, a, c); rerender(); } });
+    body.appendChild(row);
+    body.appendChild(el('p', { class: 'hint', style: 'margin:0' }, strip ? 'Images keep their own shape and sit in one row. Drag to reorder.' : 'Visitors click left/right to move through these. Drag to reorder — the first one shows first.'));
+  }
+  if (b.type === 'video') {
+    const v = b.video = b.video || { src: '', caption: '' };
+    body.appendChild(el('div', { class: 'tiles' }, tile(v, { video: true, w: b.layout === 'vertical' ? 200 : 470, ratio: v.w ? v.w + '/' + v.h : (b.layout === 'vertical' ? '709/906' : '16/9'), onSet: r => { Object.assign(v, r); rerender(); } })));
+    body.appendChild(seg([['full', 'Full width'], ['vertical', 'Vertical, centered']], b.layout || 'full', val => { b.layout = val; rerender(); }));
+    body.appendChild(el('p', { class: 'hint', style: 'margin:0' }, 'MP4 works best. Plays muted and loops.'));
+  }
+  if (b.type === 'text') {
+    body.appendChild(autoGrow(el('textarea', { class: 'box', rows: 4, placeholder: 'Write something… leave a blank line between paragraphs', value: b.text || '', oninput: e => { b.text = e.target.value; changed(); } })));
+    body.appendChild(seg([['left', 'Left'], ['center', 'Centered']], b.align || 'left', val => { b.align = val; changed(); }));
+  }
+  if (b.type === 'label') {
+    body.appendChild(el('input', { class: 'box', value: b.text || '', placeholder: 'Heading text', oninput: e => { b.text = e.target.value; changed(); } }));
+  }
+  if (b.type === 'next') {
+    const t = site.projects[b.project] || {};
+    body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Links to'), projectSelect(b.project, v => { b.project = v; rerender(); }, '— Pick a project —')));
+    b.img = b.img || { src: '' };
+    body.appendChild(el('div', { class: 'tiles' }, tile(b.img, { w: 470, ratio: '1440/' + (b.height || 306), noCaption: true, label: '+ Add a wide image', onSet: r => { Object.assign(b.img, r); rerender(); } })));
+    body.appendChild(el('div', { class: 'row' },
+      el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Title'), el('input', { class: 'box', value: b.title || '', placeholder: t.title || '', oninput: e => { b.title = e.target.value; changed(); } })),
+      el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Year'), el('input', { class: 'box', value: b.year || '', placeholder: t.year || '', oninput: e => { b.year = e.target.value; changed(); } })),
+      el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Client'), el('input', { class: 'box', value: b.client || '', placeholder: t.client || '', oninput: e => { b.client = e.target.value; changed(); } }))));
+    body.appendChild(seg([[false, 'White text'], [true, 'Dark text']], !!b.dark, val => { b.dark = val; changed(); render(); }));
+  }
+  return el('div', { class: 'block' + (ui.collapsed.has(b.id) ? ' collapsed' : ''), 'data-id': b.id }, head, body);
+}
+function seg(options, value, onPick) {
+  const s = el('div', { class: 'seg' });
+  options.forEach(([v, l]) => s.appendChild(el('button', { class: v === value ? 'on' : '', onclick: () => { s.querySelectorAll('button').forEach(x => x.classList.remove('on')); s.children[options.findIndex(o => o[0] === v)].classList.add('on'); onPick(v); } }, l)));
+  return el('div', null, s);
+}
+
+function uniqueSlug(want, current) {
+  if (!want) return '';
+  let s = want, n = 2;
+  while (site.projects[s] && s !== current) s = want + '-' + n++;
+  return s;
+}
+function renameSlug(from, to, quiet) {
+  if (!to || from === to) return;
+  site.projects[to] = site.projects[from]; delete site.projects[from];
+  site.projectOrder = site.projectOrder.map(s => (s === from ? to : s));
+  const fix = o => { if (o && o.project === from) o.project = to; };
+  site.products.forEach(fix); (site.featured || []).forEach(fix);
+  Object.values(site.projects).forEach(p => { fix(p.alsoLike); (p.blocks || []).forEach(b => b.type === 'next' && fix(b)); });
+  ui.slug = to;
+  history.replaceState(null, '', '#projects/' + to);
+  if (quiet) {
+    const inp = document.querySelector('.slug-box input'); if (inp) inp.value = to;
+    const sl = document.querySelector('.proj.on .slug'); if (sl) sl.textContent = '/p/' + to;
+    if (frame) { frame.src = '/p/' + encodeURIComponent(to) + '?draft=1'; frameReady = false; }
+  }
+  changed();
+}
+async function newProject() {
+  const slug = uniqueSlug('new-project');
+  const other = site.projectOrder[0] || '';
+  site.projects[slug] = {
+    title: 'New project', year: String(new Date().getFullYear()), client: '',
+    description: [], credits: [], awards: [], alsoLike: { project: other, img: '' },
+    blocks: [Object.assign(newBlock('single'), { space: 56 })],
+  };
+  site.projectOrder.push(slug);
+  ui.slug = slug;
+  await saveNow();
+  location.hash = 'projects/' + slug;
+  render();
+  const t = $('.title-input'); t.focus(); t.select();
+}
+async function deleteProject() {
+  const p = site.projects[ui.slug];
+  const ok = await modal('Delete “' + (p.title || ui.slug) + '”? Work-page products that link to it will stop linking. (You can still Discard changes before publishing.)', [['Cancel', false], ['Delete project', true, 'danger']]);
+  if (!ok) return;
+  const gone = ui.slug;
+  delete site.projects[gone];
+  site.projectOrder = site.projectOrder.filter(s => s !== gone);
+  const fix = o => { if (o && o.project === gone) o.project = ''; };
+  site.products.forEach(fix); (site.featured || []).forEach(fix);
+  Object.values(site.projects).forEach(q => { fix(q.alsoLike); (q.blocks || []).forEach(b => b.type === 'next' && fix(b)); });
+  ui.slug = site.projectOrder[0] || null;
+  changed(); render();
+}
+
+// ── Work tab ────────────────────────────────────────────────────────
+function renderWork(main) {
+  const ed = el('section', { id: 'editor', class: 'col wide' });
+  main.appendChild(ed);
+  ed.appendChild(el('h2', null, 'Product grid', el('span', { class: 'grow' }), el('span', null, site.products.length + ' products')));
+  ed.appendChild(el('p', { class: 'hint' }, 'This is the grid on the Work page, in the same order. Drag a product to move it. Use the dropdown to choose which project page it opens — or mark it Confidential.'));
+  const grid = el('div', { class: 'pgrid', style: 'grid-template-columns:repeat(6,minmax(0,1fr))' });
+  site.products.forEach((p, i) => {
+    const sel = projectSelect(p.project, v => { p.project = v; changed(); c.classList.toggle('link-none', !v); }, 'No page', [['confidential', 'Confidential']]);
+    const c = el('div', { class: 'pcard' + (p.project ? '' : ' link-none') },
+      tile({ src: p.img }, { ratio: '1/1.341', noCaption: true, onSet: r => { p.img = r.src; changed(); render(); } }),
+      el('button', { class: 'tile-x x', title: 'Remove product', onclick: async () => { if (await modal('Remove “' + (p.name || 'this product') + '” from the grid?', [['Cancel', false], ['Remove', true, 'danger']])) { site.products.splice(i, 1); changed(); render(); } } }, '×'),
+      el('div', { class: 'rule' }),
+      el('input', { class: 'n', value: p.name || '', placeholder: 'Name', oninput: e => { p.name = e.target.value; changed(); } }),
+      el('div', { class: 'meta' },
+        el('input', { value: p.year || '', placeholder: 'Year', oninput: e => { p.year = e.target.value; changed(); } }),
+        el('input', { value: p.client || '', placeholder: 'Client', oninput: e => { p.client = e.target.value; changed(); } })),
+      sel,
+      el('div', { class: 'hov-row' },
+        tile({ src: p.hover }, { w: 34, ratio: '1/1.341', noCaption: true, label: '+', onSet: r => { p.hover = r.src; changed(); render(); } }),
+        p.hover ? el('span', null, 'Hover ', el('button', { class: 'linkish', onclick: () => { delete p.hover; changed(); render(); } }, 'remove')) : el('span', { class: 'muted' }, 'Hover image')));
+    grid.appendChild(c);
+  });
+  const add = el('button', { class: 'add-tile', style: 'aspect-ratio:1/1.341', onclick: () => { site.products.push({ id: uid(), name: '', year: String(new Date().getFullYear()), client: '', img: '', project: '' }); changed(); render(); $('#editor').scrollTop = 1e6; } }, '+ Add product');
+  grid.appendChild(add);
+  sortable(grid, { item: '.pcard', onEnd: (a, b) => { moveItem(site.products, a, b); changed(); render(); } });
+  ed.appendChild(grid);
+
+  ed.appendChild(el('h2', null, 'Project view', el('span', { class: 'grow' }), el('span', null, (site.featured || []).length + ' images')));
+  ed.appendChild(el('p', { class: 'hint' }, 'The other view on the Work page, laid out on 12 columns. Drag an image to move it — it snaps to the columns. Click one to change its width, shape and alignment. Drop on the empty bottom row to start a new row.'));
+  ed.appendChild(layoutBoard());
+  main.appendChild(previewPane('/products.html?draft=1', 'Preview — Work page draft'));
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  PROJECT VIEW LAYOUT BOARD — 12-column grid, drag to place
+//  featured item: { row, col, w (2–6), shape: v|h|sq, align: top|bottom }
+// ═══════════════════════════════════════════════════════════════════
+const PV_RATIO = { v: '4/5', h: '5/4', sq: '1/1' };
+function pvClash(feat, me, row, col, w) {
+  if (col < 1 || col + w - 1 > 12) return true;
+  return feat.some(o => o !== me && +o.row === row && col < +o.col + +o.w && +o.col < col + w);
+}
+function pvCompact(feat) {
+  const rows = Array.from(new Set(feat.map(f => +f.row))).sort((a, b) => a - b);
+  feat.forEach(f => { f.row = rows.indexOf(+f.row) + 1; });
+  feat.sort((a, b) => a.row - b.row || a.col - b.col);
+}
+function pvFreeSpot(feat, w) {
+  const rows = feat.length ? Math.max(...feat.map(f => +f.row)) : 0;
+  for (let r = 1; r <= rows; r++) for (let c = 1; c <= 13 - w; c++) if (!pvClash(feat, null, r, c, w)) return { row: r, col: c };
+  return { row: rows + 1, col: 1 };
+}
+function layoutBoard() {
+  const feat = site.featured = site.featured || [];
+  feat.forEach(f => { f.row = +f.row || 1; f.col = +f.col || 1; f.w = Math.min(6, Math.max(2, +f.w || 3)); f.shape = f.shape || 'v'; f.align = f.align || 'top'; });
+  if (!feat.includes(ui.pvSel)) ui.pvSel = feat[0] || null;
+  const rows = (feat.length ? Math.max(...feat.map(f => f.row)) : 0) + 1; // +1 = empty row for new placements
+
+  const wrap = el('div', { class: 'pvb-wrap' });
+  const board = el('div', { class: 'pvb' });
+  for (let r = 1; r <= rows; r++) {
+    const lane = el('div', { class: 'pvb-lane' + (r === rows ? ' new' : ''), style: { gridRow: r, gridColumn: '1 / -1' }, 'data-row': r });
+    for (let c = 0; c < 12; c++) lane.appendChild(el('div', { class: 'pvb-col' }));
+    if (r === rows) lane.appendChild(el('div', { class: 'pvb-newlabel' }, feat.length ? 'Drop here for a new row' : 'Add an image below to start'));
+    board.appendChild(lane);
+  }
+  feat.forEach(f => {
+    const it = el('div', { class: 'pvb-item' + (f === ui.pvSel ? ' sel' : ''), style: { gridRow: f.row, gridColumn: f.col + ' / span ' + f.w, alignSelf: f.align === 'bottom' ? 'end' : 'start' } },
+      el('div', { class: 'pvb-img', style: { aspectRatio: PV_RATIO[f.shape], backgroundImage: f.src ? 'url("' + f.src + '")' : '' } }, f.src ? '' : 'No image'),
+      el('div', { class: 'pvb-name' }, f.name || 'Untitled'));
+    it._f = f;
+    board.appendChild(it);
+  });
+  // Drag to move — snaps to columns and rows; red = spot taken
+  board.addEventListener('pointerdown', e => {
+    const it = e.target.closest('.pvb-item'); if (!it || e.button !== 0) return;
+    e.preventDefault();
+    const f = it._f, br = board.getBoundingClientRect(), pitch = br.width / 12;
+    const grabCol = Math.floor((e.clientX - it.getBoundingClientRect().left) / pitch);
+    const x0 = e.clientX, y0 = e.clientY;
+    let moved = false, nr = f.row, nc = f.col;
+    const lanes = [...board.querySelectorAll('.pvb-lane')];
+    const mv = ev => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      if (!moved) { moved = true; it.classList.add('pv-drag'); board.classList.add('pv-drag'); }
+      nc = Math.max(1, Math.min(13 - f.w, Math.floor((ev.clientX - br.left) / pitch) - grabCol + 1));
+      let best = lanes[0], bd = Infinity;
+      lanes.forEach(l => { const r = l.getBoundingClientRect(); const d = ev.clientY < r.top ? r.top - ev.clientY : ev.clientY > r.bottom ? ev.clientY - r.bottom : 0; if (d < bd) { bd = d; best = l; } });
+      nr = +best.dataset.row;
+      it.style.gridColumn = nc + ' / span ' + f.w; it.style.gridRow = nr;
+      it.classList.toggle('bad', pvClash(feat, f, nr, nc, f.w));
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+      ui.pvSel = f;
+      if (moved && !pvClash(feat, f, nr, nc, f.w)) { f.row = nr; f.col = nc; pvCompact(feat); changed(); }
+      else if (moved) toast('That spot is taken — the image went back');
+      render();
+    };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+  });
+  wrap.appendChild(board);
+  wrap.appendChild(el('button', { class: 'pill', style: 'margin-top:12px', onclick: addToProjectView }, '+ Add to Project view'));
+  if (ui.pvSel) wrap.appendChild(pvInspector(feat, ui.pvSel));
+  return wrap;
+}
+function pvInspector(feat, f) {
+  const redo = () => { changed(); render(); };
+  const setW = w => {
+    if (!pvClash(feat, f, f.row, f.col, w)) { f.w = w; return redo(); }
+    for (let c = Math.min(f.col, 13 - w); c >= 1; c--) if (!pvClash(feat, f, f.row, c, w)) { f.col = c; f.w = w; return redo(); }
+    toast('Not enough room in this row for ' + w + ' columns — move something first');
+  };
+  return el('div', { class: 'pvb-insp' },
+    el('div', { class: 'pvb-insp-imgs' },
+      el('div', null, tile({ src: f.src }, { ratio: PV_RATIO[f.shape], noCaption: true, onSet: r => { f.src = r.src; redo(); } }), el('small', null, 'Image')),
+      el('div', null, tile({ src: f.hover }, { ratio: PV_RATIO[f.shape], noCaption: true, label: '+ Hover image', onSet: r => { f.hover = r.src; redo(); }, onRemove: f.hover ? () => { delete f.hover; redo(); } : null }), el('small', null, 'On hover'))),
+    el('div', { class: 'pvb-insp-fields' },
+      el('input', { class: 'title-input', style: 'font-size:16px', value: f.name || '', placeholder: 'Name', oninput: e => { f.name = e.target.value; changed(); } }),
+      el('div', { class: 'row' },
+        el('label', { class: 'field' }, el('span', null, 'Year'), el('input', { class: 'box', value: f.year || '', oninput: e => { f.year = e.target.value; changed(); } })),
+        el('label', { class: 'field' }, el('span', null, 'Client'), el('input', { class: 'box', value: f.client || '', oninput: e => { f.client = e.target.value; changed(); } }))),
+      el('label', { class: 'field' }, el('span', null, 'Opens project page'), projectSelect(f.project, v => { f.project = v; changed(); }, 'No page')),
+      el('div', { class: 'pvb-ctl' }, el('span', null, 'Width'), seg([2, 3, 4, 5, 6].map(n => [n, n + ' col']), f.w, setW)),
+      el('div', { class: 'pvb-ctl' }, el('span', null, 'Shape'), seg([['v', 'Vertical'], ['h', 'Horizontal'], ['sq', 'Square']], f.shape, v => { f.shape = v; redo(); })),
+      el('div', { class: 'pvb-ctl' }, el('span', null, 'Align in row'), seg([['top', 'Top'], ['bottom', 'Bottom']], f.align, v => { f.align = v; redo(); })),
+      el('button', { class: 'pill danger', style: 'align-self:flex-start;margin-top:6px', onclick: async () => {
+        if (await modal('Remove “' + (f.name || 'this image') + '” from the Project view?', [['Cancel', false], ['Remove', true, 'danger']])) { feat.splice(feat.indexOf(f), 1); pvCompact(feat); ui.pvSel = null; redo(); }
+      } }, 'Remove from Project view')));
+}
+async function addToProjectView() {
+  const feat = site.featured;
+  const place = (o) => { const w = 3, spot = pvFreeSpot(feat, w); Object.assign(o, { id: uid(), row: spot.row, col: spot.col, w, shape: 'v', align: 'top' }); feat.push(o); ui.pvSel = o; changed(); render(); };
+  const list = el('div', { class: 'pvb-pick' });
+  const close = () => bg.remove();
+  const up = el('button', { class: 'add-tile', style: 'aspect-ratio:1/1.341', onclick: async () => {
+    const [file] = await pickFiles({}); if (!file) return;
+    try { const r = await uploadFile(file); close(); place({ src: r.src, name: '', client: '', year: String(new Date().getFullYear()), project: '' }); } catch (e) { toast('Upload failed: ' + e.message); }
+  } }, '+ Upload new image');
+  list.appendChild(up);
+  site.products.filter(p => p.img).forEach(p => list.appendChild(el('button', { class: 'pvb-pick-item', onclick: () => { close(); place({ src: p.img, hover: p.hover, name: p.name, client: p.client, year: p.year, project: p.project === 'confidential' ? '' : p.project }); } },
+    el('div', { class: 'tile', style: { aspectRatio: '1/1.341', backgroundImage: 'url("' + p.img + '")', backgroundSize: 'contain' } }), el('span', null, p.name || 'Untitled'))));
+  const bg = el('div', { class: 'pvb-modal-bg', onclick: e => { if (e.target === bg) close(); } },
+    el('div', { class: 'pvb-modal' }, el('div', { class: 'pvb-modal-head' }, el('span', null, 'Pick a product, or upload a new image'), el('button', { class: 'icon-btn', onclick: close }, '×')), list));
+  document.body.appendChild(bg);
+}
+
+// ── Home tab ────────────────────────────────────────────────────────
+function renderHome(main) {
+  const ed = el('section', { id: 'editor', class: 'col wide' });
+  main.appendChild(ed);
+  ed.appendChild(el('h2', null, 'Homepage images', el('span', { class: 'grow' }), el('span', null, '5 × 3 grid')));
+  ed.appendChild(el('p', { class: 'hint' }, 'The homepage splits into 15 zones in this exact layout — moving the mouse over a zone flashes to its image. The one marked “Shows first” loads first. Drag to swap places. The ink color for the flash is picked from each image automatically, or you can choose one.'));
+  const grid = el('div', { class: 'pgrid', style: 'grid-template-columns:repeat(5,1fr)' });
+  site.home.forEach((s, i) => {
+    const color = el('input', { type: 'color', value: s.hex || '#888888', oninput: e => { s.hex = e.target.value; auto.checked = false; changed(); } });
+    const auto = el('input', { type: 'checkbox', checked: !s.hex, onchange: e => { if (e.target.checked) delete s.hex; else s.hex = color.value; changed(); } });
+    grid.appendChild(el('div', { class: 'pcard' },
+      i === 7 ? el('span', { class: 'badge' }, 'Shows first') : null,
+      tile({ src: s.img }, { ratio: '16/10', noCaption: true, onSet: r => { s.img = r.src; changed(); render(); } }),
+      el('div', { class: 'rule' }),
+      el('input', { class: 'n', value: s.label || '', placeholder: 'Caption', oninput: e => { s.label = e.target.value; changed(); } }),
+      el('label', { class: 'ink' }, color, 'Flash color', el('span', { style: 'margin-left:auto' }), el('span', { class: 'check' }, auto, 'Auto'))));
+  });
+  sortable(grid, { item: '.pcard', onEnd: (a, b) => { moveItem(site.home, a, b); changed(); render(); } });
+  ed.appendChild(grid);
+  main.appendChild(previewPane('/index.html?draft=1', 'Preview — homepage draft'));
+}
+
+// ── About tab ───────────────────────────────────────────────────────
+function renderAbout(main) {
+  const A = site.about = site.about || { bio: [], sections: [] };
+  const ed = el('section', { id: 'editor', class: 'col' });
+  main.appendChild(ed);
+  ed.appendChild(el('h2', null, 'About', el('span', { class: 'grow' })));
+  ed.appendChild(el('label', { class: 'field' }, el('span', null, 'Bio — leave a blank line between paragraphs'),
+    autoGrow(el('textarea', { class: 'box', rows: 8, value: (A.bio || []).join('\n\n'), oninput: e => { A.bio = e.target.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean); changed(); } }))));
+  ed.appendChild(el('h2', null, 'Sections', el('span', { class: 'grow' })));
+  ed.appendChild(el('p', { class: 'hint' }, 'Each one opens and closes on the about page. A row can link somewhere — an email (mailto:you@…) or a website (https://…). Drag a section by its title bar to move it.'));
+  const list = el('div');
+  A.sections.forEach((sec, i) => {
+    list.appendChild(el('div', { class: 'sec-card' },
+      el('div', { class: 'head' },
+        el('span', { class: 'grip' }, '⋮⋮'),
+        el('input', { value: sec.title || '', placeholder: 'Section title', oninput: e => { sec.title = e.target.value; changed(); } }),
+        el('button', { class: 'icon-btn del', title: 'Delete section', onclick: async () => { if (await modal('Delete the “' + (sec.title || 'untitled') + '” section?', [['Cancel', false], ['Delete', true, 'danger']])) { A.sections.splice(i, 1); changed(); render(); } } }, '×')),
+      rowsEditor(sec.rows = sec.rows || [], ['Text', 'Right column', 'Link (optional)'], { object: true })));
+  });
+  sortable(list, { item: '.sec-card', handle: '.head', axis: 'y', onEnd: (a, b) => { moveItem(A.sections, a, b); changed(); render(); } });
+  ed.appendChild(list);
+  ed.appendChild(el('button', { class: 'pill', onclick: () => { A.sections.push({ id: uid(), title: 'New section', rows: [] }); changed(); render(); } }, '+ Add section'));
+  main.appendChild(previewPane('/about.html?draft=1', 'Preview — about page draft'));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════════════
+(async function boot() {
+  try {
+    const r = await Store.load();
+    site = r.draft; published = r.published;
+  } catch (e) {
+    canSave = false;
+    site = await Store.loadReadOnly(); published = clone(site);
+    document.body.classList.add('has-banner');
+    const b = $('#banner'); b.classList.add('show');
+    b.textContent = 'Read-only: saving isn’t connected on this server yet. It will work here once the Supabase account is hooked up — until then, edit on the local site (localhost).';
+  }
+  site.projectOrder = site.projectOrder || Object.keys(site.projects || {});
+  site.products = site.products || []; site.home = site.home || [];
+  const [tab, slug] = location.hash.slice(1).split('/');
+  if (['projects', 'work', 'home', 'about'].includes(tab)) ui.tab = tab;
+  ui.slug = slug && site.projects[decodeURIComponent(slug)] ? decodeURIComponent(slug) : site.projectOrder[0];
+  render();
+  updateState();
+})();
+window.addEventListener('beforeunload', e => { if (saveTimer && canSave) { saveNow(); } });
+</script>
+</body>
+</html>

@@ -133,6 +133,8 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 #cursor.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
+<script src="content/site.js"></script>
+<script src="cms.js"></script>
 </head>
 <body>
 
@@ -161,27 +163,8 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 // No two directly adjacent zones share the same product, so every zone change flashes.
 // Optional per-image override: add `hex: '#e8a0b4'` to any entry to hand-pick its
 // ink color instead of the auto-sampled dominant color.
-const SECTIONS = [
-  // Row 0
-  { file: 'Home_1_Canopy Humidifier.png',       label: 'Canopy Humidifier' },       // 0
-  { file: 'Home_4_Pax Smoking Kit.png',         label: 'Pax Smoking Kit' },         // 1
-  { file: 'Home_9_Flaus Electric Flosser.png',  label: 'Flaus Electric Flosser' },  // 2
-  { file: 'Home_7_Canopy Showerhead.png',       label: 'Canopy Showerhead' },       // 3
-  { file: 'Home_3_Saintly Tushy.png',           label: 'Saintly Tushy' },           // 4
-  // Row 1
-  { file: 'Home_17_Arber Soil Food.png',        label: 'Arber Soil Food' },         // 5
-  { file: 'Home_2_Canopy.png',                  label: 'Canopy' },                  // 6
-  { file: 'Home_13_Pax Grinder.png',            label: 'Pax Grinder' },             // 7 — CENTER
-  { file: 'Home_5_Made In Utensil Set.png',     label: 'Made In Utensil Set' },     // 8
-  { file: 'Home_14_Canopy Humidifier.png',      label: 'Canopy Humidifier' },       // 9
-  // Row 2
-  { file: 'Home_21_Flaus Electric Flosser.png', label: 'Flaus Electric Flosser' },  // 10
-  { file: 'Home_16_Saintly Tushy.png',          label: 'Saintly Tushy' },           // 11
-  { file: 'Home_22_Canopy Humidifier.png',      label: 'Canopy Humidifier' },       // 12
-  { file: 'Home_23_Canopy Water Faucet.png',    label: 'Canopy Water Faucet' },     // 13
-  { file: 'Home_18_Pax Smoking Kit.png',        label: 'Pax Smoking Kit' },         // 14
-];
-const BASE         = 'images/';
+const SECTIONS = (SITE.home || []).map(s => ({ file: s.img, label: s.label, ...(s.hex ? { hex: s.hex } : {}) }));
+const BASE         = '';   // CMS paths already include images/
 const DEFAULT_ZONE = 7; // Pax Grinder — center of 3×5
 
 const clip     = document.getElementById('clip');

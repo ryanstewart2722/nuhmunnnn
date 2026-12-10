@@ -296,6 +296,8 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
+<script src="content/site.js"></script>
+<script src="cms.js"></script>
 </head>
 <body>
 
@@ -412,6 +414,26 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 <script>
 const clip       = document.getElementById('clip');
 const card       = document.getElementById('about-card');
+
+// ── About card text comes from the CMS (content/site.js) ──
+(function renderAboutCard() {
+  const A = SITE.about;
+  if (!A) return;
+  const e = cmsEsc;
+  const bio = (A.bio || []).map(p => '<p>' + e(p) + '</p>').join('');
+  let html = '<section class="sec open" id="sec-about"><button class="sec-head" onclick="toggleSec(this)"><span>About</span><span class="sec-tog">(-)</span></button>' +
+    '<div class="sec-body"><div class="sec-inner"><div class="sec-pad bio">' + bio + '</div></div></div></section>';
+  (A.sections || []).forEach(sec => {
+    const rows = (sec.rows || []).map(r => {
+      const href = r.href && /^(https?:|mailto:|tel:|\/)/.test(r.href) ? r.href : '';
+      const a = href ? '<a href="' + e(href) + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + e(r.a) + '</a>' : '<div>' + e(r.a) + '</div>';
+      return a + '<div>' + e(r.b) + '</div>';
+    }).join('');
+    html += '<section class="sec"><button class="sec-head" onclick="toggleSec(this)"><span>' + e(sec.title) + '</span><span class="sec-tog">(+)</span></button>' +
+      '<div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">' + rows + '</div></div></div></section>';
+  });
+  card.innerHTML = html;
+})();
 const drawCanvas = document.getElementById('draw-canvas');
 const ctx        = drawCanvas.getContext('2d');
 const stage      = document.getElementById('emoji-stage');

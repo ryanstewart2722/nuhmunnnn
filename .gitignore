@@ -1,2 +1,5 @@
 .vercel
 .env*
+
+# CMS working draft (local editing)
+content/draft.json
