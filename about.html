@@ -1633,7 +1633,26 @@ function updateTransform(d) {
 function selectEmoji(d) {
   if (selectedEmoji && selectedEmoji !== d) selectedEmoji.el.classList.remove('selected');
   selectedEmoji = d;
-  if (d) { d.el.classList.add('selected'); d.z = ++zCounter; updateTransform(d); }
+  // (selecting no longer jumps it to the front — layers are set with [ and ])
+  if (d) d.el.classList.add('selected');
+}
+// Hidden shortcuts (desktop): D duplicates the selected emoji, [ / ] move it
+// one layer back / forward among the emojis.
+function duplicateEmoji(d) {
+  saveEmojiUndo();
+  const c = placeEmoji(d.char, d.x + 24, d.y + 24, { silent: true });
+  Object.assign(c, { rotation: d.rotation, scale: d.scale, flipped: d.flipped });
+  updateTransform(c);
+  selectEmoji(c);
+}
+function shiftEmojiLayer(d, dir) {
+  const order = [...placedEmojis].sort((a, b) => a.z - b.z);
+  const i = order.indexOf(d), j = i + dir;
+  if (i < 0 || j < 0 || j >= order.length) return;
+  saveEmojiUndo();
+  [order[i], order[j]] = [order[j], order[i]];
+  order.forEach((e, k) => { e.z = 11 + k; updateTransform(e); });
+  zCounter = 10 + order.length;
 }
 function removeEmoji(d) {
   d.el.remove();
@@ -1815,6 +1834,8 @@ document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'i' || e.key === 'I') { setEyedropper(!eyedropper); return; }
   if (e.key === 'Escape' && eyedropper) { setEyedropper(false); return; }
+  if (selectedEmoji && (e.key === '[' || e.key === ']')) { e.preventDefault(); shiftEmojiLayer(selectedEmoji, e.key === ']' ? 1 : -1); return; }
+  if (selectedEmoji && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); duplicateEmoji(selectedEmoji); return; }
   if (e.key === '[') brushRadius = Math.max(1, brushRadius - 1);
   if (e.key === ']') brushRadius = Math.min(100, brushRadius + 1);
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedEmoji) {
