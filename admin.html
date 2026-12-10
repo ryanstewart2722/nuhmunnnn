@@ -925,6 +925,43 @@ function renameSlug(from, to, quiet) {
   }
   changed();
 }
+// ── Projects ⇄ Project view stay in step ──
+// Every Project view image opens a project page, and every project page has a
+// spot in Project view.
+function blankProject(title, client, year) {
+  const slug = uniqueSlug(slugify(title) || 'new-project');
+  site.projects[slug] = {
+    title: title || 'New project', year: year || String(new Date().getFullYear()), client: client || '',
+    description: [], credits: [], awards: [], alsoLike: { project: '', img: '' }, blocks: [],
+  };
+  site.projectOrder.push(slug);
+  return slug;
+}
+function projectImage(p) {
+  const b = (p.blocks || []).find(x => x.images && x.images[0] && x.images[0].src);
+  return b ? b.images[0].src : '';
+}
+function addProjectToView(slug) {
+  const p = site.projects[slug]; if (!p) return null;
+  const feat = site.featured = site.featured || [];
+  const w = 3, spot = pvFreeSpot(feat, w);
+  const f = { id: uid(), src: projectImage(p), name: p.title || '', client: p.client || '', year: p.year || '', project: slug, row: spot.row, col: spot.col, w, shape: 'v', align: 'top' };
+  feat.push(f);
+  return f;
+}
+function syncProjectsAndView() {
+  const feat = site.featured = site.featured || [];
+  let made = 0, added = 0;
+  feat.forEach(f => {
+    if (f.project === 'confidential' || (f.project && site.projects[f.project])) return;
+    f.project = blankProject(f.name, f.client, f.year); made++;
+  });
+  site.projectOrder.forEach(slug => {
+    if (!feat.some(f => f.project === slug)) { addProjectToView(slug); added++; }
+  });
+  return { made, added };
+}
+
 async function newProject() {
   const slug = uniqueSlug('new-project');
   const other = site.projectOrder[0] || '';
@@ -934,6 +971,7 @@ async function newProject() {
     blocks: [Object.assign(newBlock('single'), { space: 56 })],
   };
   site.projectOrder.push(slug);
+  addProjectToView(slug); // shows up in Project view right away
   ui.slug = slug;
   await saveNow();
   location.hash = 'projects/' + slug;
@@ -942,11 +980,12 @@ async function newProject() {
 }
 async function deleteProject() {
   const p = site.projects[ui.slug];
-  const ok = await modal('Delete “' + (p.title || ui.slug) + '”? Work-page products that link to it will stop linking. (You can still Discard changes before publishing.)', [['Cancel', false], ['Delete project', true, 'danger']]);
+  const ok = await modal('Delete “' + (p.title || ui.slug) + '”? It’s also removed from Project view, and Work-page products that link to it will stop linking. (You can still Discard changes before publishing.)', [['Cancel', false], ['Delete project', true, 'danger']]);
   if (!ok) return;
   const gone = ui.slug;
   delete site.projects[gone];
   site.projectOrder = site.projectOrder.filter(s => s !== gone);
+  site.featured = (site.featured || []).filter(f => f.project !== gone); pvCompact(site.featured); // its Project view spot goes too
   const fix = o => { if (o && o.project === gone) o.project = ''; };
   site.products.forEach(fix); (site.featured || []).forEach(fix);
   Object.values(site.projects).forEach(q => { fix(q.alsoLike); (q.blocks || []).forEach(b => b.type === 'next' && fix(b)); });
@@ -1083,12 +1122,18 @@ function pvInspector(feat, f) {
       el('div', { class: 'pvb-ctl' }, el('span', null, 'Shape'), seg([['v', 'Vertical'], ['h', 'Horizontal'], ['sq', 'Square']], f.shape, v => { f.shape = v; redo(); })),
       el('div', { class: 'pvb-ctl' }, el('span', null, 'Align in row'), seg([['top', 'Top'], ['bottom', 'Bottom']], f.align, v => { f.align = v; redo(); })),
       el('button', { class: 'pill danger', style: 'align-self:flex-start;margin-top:6px', onclick: async () => {
-        if (await modal('Remove “' + (f.name || 'this image') + '” from the Project view?', [['Cancel', false], ['Remove', true, 'danger']])) { feat.splice(feat.indexOf(f), 1); pvCompact(feat); ui.pvSel = null; redo(); }
+        const page = f.project && site.projects[f.project];
+        const opts = page ? [['Cancel', false], ['Remove, keep its page', 'keep'], ['Remove and delete its page', 'both', 'danger']] : [['Cancel', false], ['Remove', 'keep', 'danger']];
+        const ans = await modal('Remove “' + (f.name || 'this image') + '” from the Project view?' + (page ? ' Its project page “' + (page.title || f.project) + '” can stay or be deleted too.' : ''), opts);
+        if (!ans) return;
+        feat.splice(feat.indexOf(f), 1);
+        if (ans === 'both') { const gone = f.project; delete site.projects[gone]; site.projectOrder = site.projectOrder.filter(x => x !== gone); const fix = o => { if (o && o.project === gone) o.project = ''; }; site.products.forEach(fix); feat.forEach(fix); Object.values(site.projects).forEach(q => { fix(q.alsoLike); (q.blocks || []).forEach(b => b.type === 'next' && fix(b)); }); if (ui.slug === gone) ui.slug = site.projectOrder[0] || null; }
+        pvCompact(feat); ui.pvSel = null; redo();
       } }, 'Remove from Project view')));
 }
 async function addToProjectView() {
   const feat = site.featured;
-  const place = (o) => { const w = 3, spot = pvFreeSpot(feat, w); Object.assign(o, { id: uid(), row: spot.row, col: spot.col, w, shape: 'v', align: 'top' }); feat.push(o); ui.pvSel = o; changed(); render(); };
+  const place = (o) => { if (!o.project || !site.projects[o.project]) o.project = blankProject(o.name, o.client, o.year); const w = 3, spot = pvFreeSpot(feat, w); Object.assign(o, { id: uid(), row: spot.row, col: spot.col, w, shape: 'v', align: 'top' }); feat.push(o); ui.pvSel = o; changed(); render(); };
   const list = el('div', { class: 'pvb-pick' });
   const close = () => bg.remove();
   const up = el('button', { class: 'add-tile', style: 'aspect-ratio:1/1.341', onclick: async () => {
@@ -1174,6 +1219,13 @@ function renderAbout(main) {
   site.projectOrder = site.projectOrder || Object.keys(site.projects || {});
   site.products = site.products || []; site.home = site.home || [];
   const [tab, slug] = location.hash.slice(1).split('/');
+  if (canSave && !site.pvSynced) {
+    // One-time catch-up: blank pages for Project view images without one,
+    // and a Project view spot for every project page
+    const r = syncProjectsAndView(); site.pvSynced = 1;
+    changed();
+    if (r.made || r.added) setTimeout(() => toast((r.made ? r.made + ' blank project page' + (r.made > 1 ? 's' : '') + ' made' : '') + (r.made && r.added ? ', ' : '') + (r.added ? r.added + ' project' + (r.added > 1 ? 's' : '') + ' added to Project view' : '') + ' — Publish when ready'), 600);
+  }
   if (['projects', 'work', 'home', 'about'].includes(tab)) ui.tab = tab;
   ui.slug = slug && site.projects[decodeURIComponent(slug)] ? decodeURIComponent(slug) : site.projectOrder[0];
   render();
