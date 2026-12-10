@@ -15,9 +15,9 @@
 <style>
 :root { --edge: 20px; }
 @font-face {
-  font-family: 'ABCDiatype';
-  src: url('/fonts/ABCDiatype-Regular.otf') format('opentype');
-  font-weight: normal; font-style: normal;
+  font-family: ABCAreal;
+  src: url('/fonts/ABCArealSuperfamilyVariable.woff2') format('woff2');
+  font-weight: 100 900; font-display: block; font-style: normal;
 }
 *, *::before, *::after {
   margin: 0; padding: 0; box-sizing: border-box;
@@ -34,7 +34,7 @@ body {
   top: 0; left: 0; right: 0; bottom: 0;
   background: #D9D9D9;
   overflow: hidden;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   cursor: none;
   transition: background-color 0.8s ease;
 }
@@ -59,17 +59,17 @@ body * { cursor: none !important; }
   padding:0 15px; background:#D9D9D9; z-index:200;
   transition: background-color 1.2s ease;
 }
-#nav a { font-family:'ABCDiatype',Arial,sans-serif; font-size: 12px; color:#1a1a1a; text-decoration:none; }
+#nav a { font-family:ABCAreal,Arial,sans-serif; font-size: 12px; color:#1a1a1a; text-decoration:none; }
 #nav a:hover { opacity:0.5; }
 #nav-center {
   position:absolute; left:50%; transform:translateX(-50%);
-  font-family:'ABCDiatype',Arial,sans-serif; font-size: 14px; color:#1a1a1a;
+  font-family:ABCAreal,Arial,sans-serif; font-size: 14px; color:#1a1a1a;
 }
 #footer {
   position:fixed; bottom:0; left:0; right:0; height:28px;
   display:flex; align-items:center; justify-content:flex-start; padding-left:20px;
   background:#D9D9D9; z-index:200;
-  font-family:'ABCDiatype',Arial,sans-serif; font-size: 12px; color:#1a1a1a;
+  font-family:ABCAreal,Arial,sans-serif; font-size: 12px; color:#1a1a1a;
   transition: background-color 1.2s ease;
 }
 #status-copy { opacity:0.45; }
@@ -108,7 +108,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 */
 .mod {
   position:absolute;
-  font-family:'ABCDiatype',Arial,sans-serif;
+  font-family:ABCAreal,Arial,sans-serif;
   font-size:12px; color:#1a1a1a; line-height:normal;
 }
 
@@ -149,7 +149,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   position: fixed;
   pointer-events: none;
   z-index: 9999;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px;
   color: #fff;
   mix-blend-mode: difference;
@@ -230,13 +230,13 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 
 .card-header-row {
   position:relative; height:13px;
-  font-family:'ABCDiatype',Arial,sans-serif; font-size:12px; color:#1a1a1a;
+  font-family:ABCAreal,Arial,sans-serif; font-size:12px; color:#1a1a1a;
 }
 .h-name   { position:absolute; left:0; white-space:nowrap; }
 .h-toggle {
   position:absolute; right:0;
   background:none; cursor:pointer;
-  font-family:'ABCDiatype',Arial,sans-serif; font-size:12px; color:#1a1a1a;
+  font-family:ABCAreal,Arial,sans-serif; font-size:12px; color:#1a1a1a;
 }
 
 /* Year and client positioned via JS (proportional to card width) */
@@ -369,7 +369,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     gap: 10px;
     align-items: center;
     padding: 2px 0 0;
-    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-family: ABCAreal, Arial, sans-serif;
     font-size: 12px;
     color: #1a1a1a;
   }
@@ -403,7 +403,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   .mp-edge { margin: 0 -10px; }
   .mp-edge > .mp-img-cap { padding-left: 10px; padding-right: 10px; }
   .mp-img-cap {
-    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-family: ABCAreal, Arial, sans-serif;
     font-size: 12px;
     color: #1a1a1a;
     padding: 4px 0 0;
@@ -412,7 +412,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   /* ─ Next project ─ */
   .mp-next-label {
     display: block;
-    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-family: ABCAreal, Arial, sans-serif;
     font-size: 15px;
     color: #1a1a1a;
     padding: 30px 10px 10px;
@@ -436,12 +436,12 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   .mp-next-row { position: absolute; left: 10px; right: 10px; top: 12px; z-index: 2; display: flex; gap: 12px; align-items: baseline; }
   .mp-next-title {
     flex: 1 1 auto; min-width: 0; margin: 0;
-    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-family: ABCAreal, Arial, sans-serif;
     font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .mp-next-meta {
     flex: 0 0 auto; white-space: nowrap;
-    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-family: ABCAreal, Arial, sans-serif;
     font-size: 13px; color: #fff;
     display: flex; gap: 10px;
   }
@@ -477,7 +477,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   z-index: 0;
 }
 .vt-label {
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.45);
   transition: color 0.15s ease;
   white-space: nowrap;
@@ -496,7 +496,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 <style>
 /* ═══ Block layout — flow, scaled by --u (1 Figma px at 1440 wide) ═══ */
 #page { --u: 1px; }
-.blk { position: relative; margin-top: calc(var(--u) * var(--space, 60)); font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; line-height: normal; }
+.blk { position: relative; margin-top: calc(var(--u) * var(--space, 60)); font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a; line-height: normal; }
 .blk p.cap { margin-top: 5px; }
 .blk p.cap.lg { font-size: 14px; }
 .blk p.cap.c { text-align: center; }
@@ -535,14 +535,14 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .blk.cms-flash.fade { outline-color: transparent; }
 #not-found { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: rgba(0,0,0,0.45); }
 @media (max-width:768px) {
-  .mp-strip-head { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 15px; color: #1a1a1a; padding: 14px 0 0; }
+  .mp-strip-head { font-family: ABCAreal, Arial, sans-serif; font-size: 15px; color: #1a1a1a; padding: 14px 0 0; }
   .mp-strip { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none;
               margin: 0 -10px; padding: 0 10px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
   .mp-strip::-webkit-scrollbar { display: none; }
   .mp-strip > div { flex-shrink: 0; scroll-snap-align: start; scroll-margin-left: 10px; }
   .mp-strip .mp-img { height: 200px; width: auto; }
-  .mp-label { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 15px; color: #1a1a1a; padding-top: 14px; }
-  .mp-text { 'ABCDiatype', Arial, sans-serif; font-size: 13px; line-height: 1.45; color: #1a1a1a; }
+  .mp-label { font-family: ABCAreal, Arial, sans-serif; font-size: 15px; color: #1a1a1a; padding-top: 14px; }
+  .mp-text { font-family: ABCAreal, Arial, sans-serif; font-size: 13px; line-height: 1.45; color: #1a1a1a; }
   .mp-text p + p { margin-top: 0.9em; }
   #mp-images video { display: block; width: 100%; background: #1a1a1a; }
 }

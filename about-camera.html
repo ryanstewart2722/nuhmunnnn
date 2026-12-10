@@ -13,9 +13,9 @@
 <style>
 :root { --edge: 20px; }
 @font-face {
-  font-family: 'ABCDiatype';
-  src: url('./fonts/ABCDiatype-Regular.otf') format('opentype');
-  font-weight: normal; font-style: normal;
+  font-family: ABCAreal;
+  src: url('./fonts/ABCArealSuperfamilyVariable.woff2') format('woff2');
+  font-weight: 100 900; font-display: block; font-style: normal;
 }
 *, *::before, *::after {
   margin: 0; padding: 0; box-sizing: border-box;
@@ -26,7 +26,7 @@ html { width: 100%; height: 100%; background: #D9D9D9; overflow: hidden; }
 body {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0;
   background: #D9D9D9; overflow: hidden;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   cursor: crosshair;
 }
 
@@ -39,19 +39,19 @@ body {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 15px; background: #D9D9D9; z-index: 200; cursor: auto;
 }
-#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; }
+#nav a { font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; }
 #nav a:hover { opacity: 0.5; }
-#nav span.nav-cur { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; }
+#nav span.nav-cur { font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a; }
 #nav-center {
   position: absolute; left: 50%; transform: translateX(-50%);
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 14px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 14px; color: #1a1a1a;
 }
 
 #footer {
   position: fixed; bottom: 0; left: 0; right: 0; height: 28px;
   display: flex; align-items: center; justify-content: flex-start; padding-left: 20px;
   background: #D9D9D9; z-index: 200; cursor: auto;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a;
 }
 #status-copy { opacity: 0.45; }
 #status-bar { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
@@ -81,7 +81,7 @@ body {
 #cam-denied {
   display: none; position: absolute; inset: 0; z-index: 2;
   align-items: center; justify-content: center;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; color: #fff; mix-blend-mode: exclusion;
   pointer-events: none;
 }
@@ -103,7 +103,7 @@ body {
   user-select: none; -webkit-user-select: none;
 }
 .mode-tab {
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; color: #1a1a1a;
   padding: 4px 9px;
   cursor: pointer;
@@ -144,7 +144,7 @@ body {
 #brush-shortcut, #eyedropper-shortcut {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 4px 9px;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: rgba(0,0,0,0.45);
+  font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: rgba(0,0,0,0.45);
 }
 #eyedropper-shortcut.active { color: rgba(0,0,0,0.85); }
 .key-cap {
@@ -162,7 +162,7 @@ body {
   display: inline-flex; align-items: stretch; cursor: auto;
 }
 #draw-controls button {
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a;
   background: none; cursor: pointer; padding: 4px 9px;
   transition: opacity 0.2s, color 0.2s;
   white-space: nowrap;

@@ -13,9 +13,9 @@
 <style>
 :root { --edge: 20px; }
 @font-face {
-  font-family: 'ABCDiatype';
-  src: url('./fonts/ABCDiatype-Regular.otf') format('opentype');
-  font-weight: normal; font-style: normal;
+  font-family: ABCAreal;
+  src: url('./fonts/ABCArealSuperfamilyVariable.woff2') format('woff2');
+  font-weight: 100 900; font-display: block; font-style: normal;
 }
 *, *::before, *::after {
   margin: 0; padding: 0; box-sizing: border-box;
@@ -32,7 +32,7 @@ body {
   top: 0; left: 0; right: 0; bottom: 0;
   background: #D9D9D9;
   overflow: hidden;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   transition: background-color 0.8s ease;
   cursor: none;
 }
@@ -58,20 +58,20 @@ body * { cursor: none !important; }
   transition: background-color 1.2s ease;
 }
 #nav a, #nav span {
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; color: #1a1a1a; text-decoration: none;
 }
 #nav a:hover { opacity: 0.5; }
 #nav-center {
   position: absolute; left: 50%; transform: translateX(-50%);
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 14px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 14px; color: #1a1a1a;
 }
 #nav-center:hover { animation: hue-cycle 1.5s linear infinite; }
 #footer {
   position: fixed; bottom: 0; left: 0; right: 0; height: 28px;
   display: flex; align-items: center; justify-content: flex-start; padding-left: 20px;
   background: #D9D9D9; z-index: 200; cursor: auto;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a;
   transition: background-color 1.2s ease;
 }
 #status-copy { opacity: 0.45; }
@@ -120,7 +120,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
   border-radius: 100px;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px;
   line-height: 1;
   color: #000;

@@ -68,7 +68,7 @@
       'background:#ffffff;' +
       'display:none;opacity:0;' +
       'transition:opacity 0.2s ease;' +
-      'font-family:ABCDiatype,Arial,sans-serif;font-size:10px;color:#1a1a1a;'
+      'font-family:ABCAreal,Arial,sans-serif;font-size:10px;color:#1a1a1a;'
     );
 
     // Sync overlay background with party mode

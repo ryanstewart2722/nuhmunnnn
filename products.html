@@ -13,9 +13,9 @@
 <style>
 :root { --edge: 20px; }
 @font-face {
-  font-family: 'ABCDiatype';
-  src: url('./fonts/ABCDiatype-Regular.otf') format('opentype');
-  font-weight: normal; font-style: normal;
+  font-family: ABCAreal;
+  src: url('./fonts/ABCArealSuperfamilyVariable.woff2') format('woff2');
+  font-weight: 100 900; font-display: block; font-style: normal;
 }
 *, *::before, *::after {
   margin: 0; padding: 0; box-sizing: border-box;
@@ -41,7 +41,7 @@ body {
   overflow: hidden;
   cursor: none;
   transition: background-color 0.8s ease;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
 }
 
 /* Party mode */
@@ -60,17 +60,17 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   padding: 0 15px; background: #D9D9D9; z-index: 200; cursor: auto;
   transition: background-color 1.2s ease;
 }
-#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; cursor: pointer !important; }
+#nav a { font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; cursor: pointer !important; }
 #nav a:hover { opacity: 0.5; }
 #nav-center {
   position: absolute; left: 50%; transform: translateX(-50%);
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 14px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 14px; color: #1a1a1a;
 }
 #footer {
   position: fixed; bottom: 0; left: 0; right: 0; height: 28px;
   display: flex; align-items: center; justify-content: center;
   background: #D9D9D9; z-index: 200; cursor: auto;
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 12px; color: #1a1a1a;
   transition: background-color 1.2s ease;
 }
 #status-bar { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
@@ -145,7 +145,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   position: absolute;
   left: 0;
   display: flex; align-items: baseline;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; color: #1a1a1a;
   line-height: 1; white-space: nowrap;
   padding-top: 5px;
@@ -213,7 +213,7 @@ body, body * { cursor: none !important; }
   display: flex; align-items: center; justify-content: center;
   overflow: hidden; white-space: nowrap;
   padding: 0;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.75);
   opacity: 0; transform: translate(-50%,-50%) scale(0.4);
   user-select: none; -webkit-user-select: none;
@@ -234,7 +234,7 @@ body, body * { cursor: none !important; }
 #cat-cursor {
   position: absolute; pointer-events: none; z-index: 9999;
   transform: translate(-50%, -50%);
-  font-family: 'ABCDiatype', Arial, sans-serif; font-size: 35px;
+  font-family: ABCAreal, Arial, sans-serif; font-size: 35px;
   color: #fff; mix-blend-mode: exclusion;
   white-space: nowrap; line-height: 1;
   user-select: none; -webkit-user-select: none;
@@ -280,7 +280,7 @@ body, body * { cursor: none !important; }
   z-index: 0;
 }
 .vt-label {
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.45);
   cursor: pointer;
   transition: color 0.15s ease;
@@ -346,7 +346,7 @@ body, body * { cursor: none !important; }
 .pv-rule { width: 100%; height: 1px; background: #000; display: block; margin-top: 9px; }
 .pv-meta {
   display: flex; align-items: baseline;
-  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-family: ABCAreal, Arial, sans-serif;
   font-size: 12px; color: #1a1a1a;
   line-height: 1; white-space: nowrap; overflow: hidden;
   padding: 4px 0 0;
@@ -411,7 +411,7 @@ body, body * { cursor: none !important; }
 
   .m-card-meta {
     display: flex; align-items: baseline;
-    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-family: ABCAreal, Arial, sans-serif;
     font-size: 12px; color: #1a1a1a;
     line-height: 1; white-space: nowrap;
     padding: 5px 0 32px;
@@ -462,7 +462,7 @@ body, body * { cursor: none !important; }
 <div id="cursor-dot"></div>
 <div id="cat-cursor">+</div>
 <div id="glass-cursor"><span class="gc-label"></span></div>
-<span id="gc-measure" style="position:fixed;visibility:hidden;white-space:nowrap;font-family:'ABCDiatype',Arial,sans-serif;font-size:12px;"></span>
+<span id="gc-measure" style="position:fixed;visibility:hidden;white-space:nowrap;font-family:ABCAreal,Arial,sans-serif;font-size:12px;"></span>
 
 <script>
 const COLS=6, GAP=30, VGAP=8, IMG_RATIO=2980/2160, META_H=20, CAT_TOP_PAD=22, CAT_BOT_PAD=60;
