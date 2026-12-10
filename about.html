@@ -317,9 +317,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 #drag-ghost.over-stage { font-size: 64px; }
 
 @media (max-width: 760px) {
-  #about-card { max-height: 50%; }
-  /* The hint would sit right under the card here (its blur smeared it into the card's corner) */
-  #prompt { top: auto; bottom: 58px; }
+  /* Card reaches down to 20px above the toolbar — the same gap as everywhere else
+     (20px top + 20px gap + 20px toolbar + 20px bottom) */
+  #about-card { max-height: calc(100% - 80px); }
+  /* The hint sits above the toolbar, and only shows once the card is folded away
+     (otherwise it's under the card, and the card's blur smears it) */
+  #prompt { top: auto; bottom: 52px; }
+  body:not(.about-min) #prompt { visibility: hidden; }
   #about-card.card-min .rest { grid-template-rows: 0fr; opacity: 0; }
   #about-card.card-min #about-scroll { padding-bottom: 2px; }
   .rows > .c3 { white-space: normal; overflow-wrap: anywhere; } /* narrow card: a long role wraps instead of running off */
@@ -486,7 +490,7 @@ const card       = document.getElementById('about-card');
       '<div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">' + rows + '</div></div></div></section>';
   });
   card.innerHTML = '<div id="about-scroll">' + html + '<div class="rest"><div class="rest-inner">' + rest + '</div></div></div><div id="about-fade"></div>';
-  if (phone && !aboutOpen) card.classList.add('card-min');
+  if (phone && !aboutOpen) { card.classList.add('card-min'); document.body.classList.add('about-min'); }
   const sc = document.getElementById('about-scroll');
   const more = () => card.classList.toggle('more', sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4);
   sc.addEventListener('scroll', more, { passive: true });
@@ -547,6 +551,7 @@ function toggleSec(head) {
   // On phones, closing About folds the whole card down to its title — more room to draw
   if (sec.id === 'sec-about' && window.matchMedia('(max-width: 760px)').matches) {
     card.classList.toggle('card-min', !open);
+    document.body.classList.toggle('about-min', !open);
     if (!open) document.getElementById('about-scroll').scrollTop = 0;
   }
 }
