@@ -390,7 +390,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     width: 100%;
     overflow: hidden;
     background-color: #e8e8e8;
-    background-size: calc(100% + 4px) calc(100% + 4px);
+    background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
     display: block;
@@ -609,6 +609,8 @@ function h(tag, attrs, kids) {
 }
 const bgUrl = src => 'url("' + src + '")';
 const ratio = (im, fw, fh) => (im && im.w && im.h) ? im.w + '/' + im.h : fw + '/' + fh;
+// Vertical blocks keep their vertical frame whatever shape is uploaded — the image is cropped to fit
+const framed = im => im && { src: im.src, caption: im.caption };
 
 function slot(im, fw, fh, extra) {
   const el = h('div', { class: 'img-slot loaded' + (extra ? ' ' + extra : '') });
@@ -633,11 +635,11 @@ const SS = {};
 const RENDER = {
   single(b) {
     const im = (b.images || [])[0];
-    return [h('div', { class: 'col' }, [slot(im, 709, 906), cap(im && im.caption, b, true)])];
+    return [h('div', { class: 'col' }, [slot(framed(im), 709, 906), cap(im && im.caption, b, true)])];
   },
   'single-slideshow'(b, i) {
     const ims = b.images || [];
-    const s = slot(ims[0], 709, 906, ims.length > 1 ? 'ss' : '');
+    const s = slot(framed(ims[0]), 709, 906, ims.length > 1 ? 'ss' : '');
     if (ims.length > 1) { s.dataset.ssId = 'ss-' + i; SS['ss-' + i] = ims; }
     const c = cap((ims[0] || {}).caption, b, true) || h('p', { class: 'cap c' });
     c.dataset.ssCap = 'ss-' + i;
@@ -657,11 +659,11 @@ const RENDER = {
   },
   two(b) {
     const ims = b.images || [];
-    return [h('div', { class: 'row' }, [0, 1].map(k => h('div', null, [slot(ims[k], 709, 906), cap((ims[k] || {}).caption, b)])))];
+    return [h('div', { class: 'row' }, [0, 1].map(k => h('div', null, [slot(framed(ims[k]), 709, 906), cap((ims[k] || {}).caption, b)])))];
   },
   stagger(b) {
     const ims = b.images || [];
-    return [h('div', { class: 'row' }, [0, 1].map(k => h('div', null, [slot(ims[k], 527, 673), cap((ims[k] || {}).caption, b)])))];
+    return [h('div', { class: 'row' }, [0, 1].map(k => h('div', null, [slot(framed(ims[k]), 527, 673), cap((ims[k] || {}).caption, b)])))];
   },
   strip(b) {
     const ims = b.images || [];
@@ -1026,9 +1028,9 @@ function buildMobileProject() {
   let next = null;
   (P.blocks || []).forEach(b => {
     const ims = b.images || [];
-    if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(ims[0], 709, 906));
+    if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(framed(ims[0]), 709, 906));
     else if (b.type === 'full' || b.type === 'full-slideshow') imgs.appendChild(makeImg(ims[0], 1418, 906));
-    else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(im, 709, 906)));
+    else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(framed(im), 709, 906)));
     else if (b.type === 'text') imgs.appendChild(h('div', { class: 'mp-text' }, paras(b.text)));
     else if (b.type === 'video' && b.video && b.video.src) {
       const v = h('video', { src: b.video.src, autoplay: '', loop: '', playsinline: '' }); v.muted = true;
