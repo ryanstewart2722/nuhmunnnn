@@ -543,7 +543,7 @@ const AUTO_PLAY = window.matchMedia('(hover: none), (max-width: 768px)').matches
 const AUTO_HOLD_MS = 1000;
 if (AUTO_PLAY) {
   document.body.classList.add('auto-play');
-  cursorEl.textContent = 'Click Anywhere to Enter →';
+  cursorEl.textContent = 'Tap Anywhere to Enter →';
   let at = DEFAULT_ZONE, timer = null;
   const advance = () => {
     // next image in grid order that has loaded and isn't the one already showing
