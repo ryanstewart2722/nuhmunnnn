@@ -140,7 +140,6 @@ body.auto-play #status-bar { left: auto; right: 70px; transform: none; }
 body.auto-play #cursor {
   left: 50% !important; top: auto !important; bottom: 38px;
   transform: translateX(-50%); opacity: 1;
-  height: 28px; padding: 0 14px; font-size: 14px; /* a touch larger for thumbs */
 }
 body.auto-play #clip { touch-action: none; } /* dragging a finger flips images instead of scrolling */
 </style>
@@ -544,6 +543,7 @@ const AUTO_PLAY = window.matchMedia('(hover: none), (max-width: 768px)').matches
 const AUTO_HOLD_MS = 1000;
 if (AUTO_PLAY) {
   document.body.classList.add('auto-play');
+  cursorEl.textContent = 'Click anywhere to Enter →';
   let at = DEFAULT_ZONE, timer = null;
   const advance = () => {
     // next image in grid order that has loaded and isn't the one already showing
