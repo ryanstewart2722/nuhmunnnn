@@ -1168,7 +1168,9 @@ const MP_CLOSED_H = 44;
 function mpScrollOpenness() {
   const first = MPW.first && MPW.first.firstElementChild;
   if (!first) return 1;
-  const span = Math.max(1, first.offsetTop + first.offsetHeight);
+  // The card closes over exactly the scroll distance it gives up, so its bottom
+  // edge travels with the first image (which starts right under the open card).
+  const span = Math.max(1, (MPW.baseFull || 300) - MP_CLOSED_H);
   return 1 - Math.min(1, Math.max(0, MPW.mp.scrollTop / span));
 }
 function mpFrame() {
@@ -1182,9 +1184,16 @@ function mpFrame() {
     }
     const v = MPW.openness, w = MPW.widget;
     const full = Math.max(MP_CLOSED_H, Math.min(window.innerHeight * 0.62, w.scrollHeight));
+    // Open-card height with every section folded — the first image starts just below it
+    if (!MPW.sectionOpen && Math.abs(full - (MPW.baseFull || 0)) > 0.5) {
+      MPW.baseFull = full;
+      const gapTop = w.offsetTop - MPW.mp.getBoundingClientRect().top - MPW.mp.clientTop;
+      MPW.first.style.paddingTop = Math.round(gapTop + full + 10) + 'px';
+    }
     w.style.maxHeight = (MP_CLOSED_H + v * (full - MP_CLOSED_H)).toFixed(1) + 'px';
     MPW.scroll.style.opacity = String(v);
     MPW.scroll.style.pointerEvents = v > 0.05 ? 'auto' : 'none';
+    MPW.sectionOpen = [...w.querySelectorAll('.card-section-head')].some(hd => hd.nextElementSibling && !hd.nextElementSibling.classList.contains('collapsed'));
     w.classList.toggle('open', v > 0.5);
     MPW.btn.classList.toggle('closed', v <= 0.5);
     if (v < 0.01 && MPW.scroll.scrollTop) MPW.scroll.scrollTop = 0;

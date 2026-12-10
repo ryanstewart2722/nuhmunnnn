@@ -392,7 +392,15 @@ body, body * { cursor: none !important; }
   }
   #mobile-layout::-webkit-scrollbar { display: none; }
 
+  #mobile-layout { padding-top: 58px; } /* clear the Project | Object pill */
   .m-card { width: 100%; display: block; background: transparent; text-decoration: none; color: inherit; }
+  .m-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-bottom: 20px; }
+  .m-tile {
+    aspect-ratio: 1043 / 1399; background-color: #fff;
+    background-size: cover; background-position: center; background-repeat: no-repeat;
+    cursor: pointer;
+  }
+  .m-object .m-card-img { cursor: pointer; }
 
   .m-card-img {
     width: 100%;
@@ -1448,38 +1456,110 @@ if (pvOverlay) {
   });
 }
 
+// ── Mobile: the same two views as desktop, sized for a phone ─────────────────
+//  Project view — the featured case-study images in reading order, each in the
+//                 shape chosen in the editor, with name / year / client; tap opens it.
+//  Object view  — every object in a 3-column grid, no text (like desktop's zoomed-out
+//                 catalogue). Tap one to zoom in to the full-size object list at that
+//                 object; tap the big image to zoom back out to the grid.
+let mView = /[?&]view=product\b/.test(location.search) ? 'object' : 'project';
+let mZoomed = false;
+const M_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)', M_MS = 480;
+function mObjects() {
+  const seen = new Set();
+  return projects.filter(p => !seen.has(p.img) && seen.add(p.img));
+}
+function mCard(src, ratio, p, href, onImg) {
+  const link = document.createElement(href ? 'a' : 'div');
+  link.className = 'm-card';
+  if (href) link.href = href;
+  const imgDiv = document.createElement('div');
+  imgDiv.className = 'm-card-img';
+  imgDiv.style.paddingBottom = (ratio * 100).toFixed(3) + '%';
+  imgDiv.style.backgroundImage = 'url(' + JSON.stringify(src) + ')';
+  if (onImg) imgDiv.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); onImg(imgDiv); });
+  const rule = document.createElement('div');
+  rule.className = 'm-card-rule';
+  const meta = document.createElement('div');
+  meta.className = 'm-card-meta';
+  meta.innerHTML = '<span class="m-name">' + p.name + '</span><span class="m-year">' + p.year + '</span><span class="m-client">' + p.client + '</span>';
+  link.append(imgDiv, rule, meta);
+  return link;
+}
+function mSyncToggle() {
+  document.getElementById('vt-project').classList.toggle('active', mView === 'project');
+  document.getElementById('vt-product').classList.toggle('active', mView === 'object');
+  positionSlider(true);
+}
 function buildMobileLayout() {
   const container = document.getElementById('mobile-layout');
   container.innerHTML = '';
-  // Use unique products only for mobile (skip duplicates)
-  const seen = new Set();
-  projects.forEach(p => {
-    if (seen.has(p.img)) return;
-    seen.add(p.img);
-
-    const link = document.createElement('a');
-    link.className = 'm-card';
-    if (p.href) link.href = p.href;
-
-    const imgDiv = document.createElement('div');
-    imgDiv.className = 'm-card-img';
-    imgDiv.style.backgroundImage = 'url(' + JSON.stringify(p.img) + ')';
-
-    const rule = document.createElement('div');
-    rule.className = 'm-card-rule';
-
-    const meta = document.createElement('div');
-    meta.className = 'm-card-meta';
-    meta.innerHTML =
-      '<span class="m-name">'   + p.name   + '</span>' +
-      '<span class="m-year">'   + p.year   + '</span>' +
-      '<span class="m-client">' + p.client + '</span>';
-
-    link.appendChild(imgDiv);
-    link.appendChild(rule);
-    link.appendChild(meta);
-    container.appendChild(link);
-  });
+  container.className = 'm-' + mView + (mView === 'object' && !mZoomed ? ' m-grid-on' : '');
+  if (mView === 'project') {
+    pvImages.slice().sort((a, b) => (a.row - b.row) || (a.col - b.col)).forEach(p => {
+      container.appendChild(mCard(p.src, p.ratio, p, p.href));
+    });
+  } else if (!mZoomed) {
+    const grid = document.createElement('div');
+    grid.className = 'm-grid';
+    mObjects().forEach((p, i) => {
+      const t = document.createElement('div');
+      t.className = 'm-tile';
+      t.dataset.i = i;
+      t.style.backgroundImage = 'url(' + JSON.stringify(p.img) + ')';
+      t.addEventListener('click', () => mZoomIn(i, t));
+      grid.appendChild(t);
+    });
+    container.appendChild(grid);
+  } else {
+    mObjects().forEach((p, i) => {
+      const c = mCard(p.img, 1399 / 1043, p, p.href, () => mZoomOut(i, c.querySelector('.m-card-img')));
+      c.dataset.i = i;
+      container.appendChild(c);
+    });
+  }
+  mSyncToggle();
+}
+// Glide one image from where it was (r0) to where it now is, while the rest fades in
+function mGlide(el, r0, fadeEls) {
+  const r1 = el.getBoundingClientRect();
+  const k = r0.width / r1.width;
+  el.style.transformOrigin = '0 0';
+  el.style.transition = 'none';
+  el.style.transform = 'translate(' + (r0.left - r1.left) + 'px,' + (r0.top - r1.top) + 'px) scale(' + k + ')';
+  el.style.position = 'relative'; el.style.zIndex = '5';
+  fadeEls.forEach(f => { f.style.transition = 'none'; f.style.opacity = '0'; });
+  el.offsetHeight;
+  el.style.transition = 'transform ' + M_MS + 'ms ' + M_EASE;
+  el.style.transform = 'none';
+  fadeEls.forEach(f => { f.style.transition = 'opacity ' + (M_MS * 0.7) + 'ms ease ' + (M_MS * 0.4) + 'ms'; f.style.opacity = '1'; });
+  setTimeout(() => { el.style.transition = ''; el.style.transform = ''; el.style.zIndex = ''; el.style.position = ''; }, M_MS + 40);
+}
+function mZoomIn(i, tile) {
+  const container = document.getElementById('mobile-layout');
+  const r0 = tile.getBoundingClientRect();
+  mZoomed = true; buildMobileLayout();
+  const card = container.querySelector('.m-card[data-i="' + i + '"]');
+  container.scrollTop = card.offsetTop - parseFloat(getComputedStyle(container).paddingTop);
+  const img = card.querySelector('.m-card-img');
+  mGlide(img, r0, [...container.querySelectorAll('.m-card-img')].filter(x => x !== img).concat([...container.querySelectorAll('.m-card-rule, .m-card-meta')]));
+}
+function mZoomOut(i, img) {
+  const container = document.getElementById('mobile-layout');
+  const r0 = img.getBoundingClientRect();
+  mZoomed = false; buildMobileLayout();
+  const tile = container.querySelector('.m-tile[data-i="' + i + '"]');
+  container.scrollTop = Math.max(0, tile.offsetTop - container.clientHeight / 2 + tile.offsetHeight / 2);
+  mGlide(tile, r0, [...container.querySelectorAll('.m-tile')].filter(x => x !== tile));
+}
+function mSetView(v) {
+  if (v === mView && !(v === 'object' && mZoomed)) return;
+  mView = v; mZoomed = false;
+  const container = document.getElementById('mobile-layout');
+  container.style.transition = 'none'; container.style.opacity = '0';
+  buildMobileLayout(); container.scrollTop = 0;
+  container.offsetHeight;
+  container.style.transition = 'opacity 0.35s ease'; container.style.opacity = '1';
 }
 
 let pvBuilt = false;
@@ -1497,6 +1577,7 @@ function init() {
 window.addEventListener('resize', () => { init(); positionSlider(false); });
 init();
 setPvMode(!/[?&]view=product\b/.test(location.search)); // ?view=product: the editor's Product view preview
+if (window.matchMedia('(max-width: 768px)').matches) mSyncToggle();
 sliderReady = true;
 preloadAlphaMasks();
 
@@ -1505,8 +1586,9 @@ const _vtProject = document.getElementById('vt-project');
 const _vtProduct = document.getElementById('vt-product');
 const _viewToggle = document.getElementById('view-toggle');
 
-_vtProduct.addEventListener('click', () => setPvMode(false));
-_vtProject.addEventListener('click', () => setPvMode(true));
+const _isMobileWork = () => window.matchMedia('(max-width: 768px)').matches;
+_vtProduct.addEventListener('click', () => _isMobileWork() ? mSetView('object') : setPvMode(false));
+_vtProject.addEventListener('click', () => _isMobileWork() ? mSetView('project') : setPvMode(true));
 
 _vtProject.addEventListener('mouseenter', () => positionSlider(true, _vtProject));
 _vtProduct.addEventListener('mouseenter', () => positionSlider(true, _vtProduct));
