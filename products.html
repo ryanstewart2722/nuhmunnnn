@@ -357,6 +357,7 @@ body, body * { cursor: none !important; }
 
 /* ── Mobile: simple single-column scroll ── */
 #mobile-layout { display: none; }
+#m-zoom-out { display: none; }
 
 @media (max-width: 768px) {
   html, body {
@@ -396,6 +397,21 @@ body, body * { cursor: none !important; }
      sits bottom-right (easy to reach with a thumb), so leave room for it at the end */
   #mobile-layout { padding-top: 10px; padding-bottom: 64px; }
   #view-toggle { left: auto; top: auto; right: 25px; bottom: 38px; z-index: 300; }
+  /* Zoomed into the objects: a "−" bubble bottom-left steps back out to the grid
+     (same glass pill as the Project | Object switch) */
+  #m-zoom-out {
+    display: flex !important;
+    position: fixed; left: 25px; bottom: 38px; z-index: 300;
+    width: 32px; height: 32px; border-radius: 100px;
+    background: rgba(236,236,236,0.6); border: 1px solid #d1d1d1;
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; line-height: 1; color: #1a1a1a;
+    opacity: 0; pointer-events: none; transform: scale(0.8);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  body.m-zoomed #m-zoom-out { opacity: 1; pointer-events: auto; transform: scale(1); }
+  #status-bar { left: auto; right: 70px; transform: none; } /* clear of the copyright */
   .m-card { width: 100%; display: block; background: transparent; text-decoration: none; color: inherit; }
   .m-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-bottom: 20px; }
   .m-tile {
@@ -461,6 +477,7 @@ body, body * { cursor: none !important; }
   "></div>
 </div>
 <div id="mobile-layout"></div>
+<button id="m-zoom-out" aria-label="Zoom out">&minus;</button>
 <div id="view-toggle">
   <span id="vt-slider"></span>
   <span class="vt-label"        id="vt-project">Project</span>
@@ -1515,14 +1532,41 @@ function buildMobileLayout() {
     });
     container.appendChild(grid);
   } else {
+    // Zoomed in: tapping an object opens its project (like desktop); one with no
+    // project page steps back out. The "−" bubble always steps back out.
     mObjects().forEach((p, i) => {
-      const c = mCard(p.img, 1399 / 1043, p, p.href, () => mZoomOut(i, c.querySelector('.m-card-img')));
+      const c = mCard(p.img, 1399 / 1043, p, p.href, p.href ? null : () => mZoomOut(i, c.querySelector('.m-card-img')));
       c.dataset.i = i;
       container.appendChild(c);
     });
   }
+  document.body.classList.toggle('m-zoomed', mView === 'object' && mZoomed);
   mSyncToggle();
+  mHint();
 }
+// Footer hint on phones: what a tap will do here
+function mHint() {
+  const bar = document.getElementById('status-bar');
+  if (!bar) return;
+  window.STATUS_LOCKED = true;
+  bar.style.animation = '';
+  if (mView !== 'object') { bar.textContent = ''; return; }
+  if (!mZoomed) { bar.textContent = 'Tap to Zoom In'; return; }
+  // the object nearest the middle of the screen
+  const c = document.getElementById('mobile-layout');
+  const mid = c.getBoundingClientRect().top + c.clientHeight / 2;
+  let best = null, bd = Infinity;
+  c.querySelectorAll('.m-card').forEach(el => { const r = el.getBoundingClientRect(); const d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = el; } });
+  bar.textContent = best && best.tagName === 'A' ? 'Tap to View Project' : 'Tap to Zoom Out';
+}
+document.getElementById('mobile-layout').addEventListener('scroll', () => { if (mZoomed) mHint(); }, { passive: true });
+document.getElementById('m-zoom-out').addEventListener('click', () => {
+  const c = document.getElementById('mobile-layout');
+  const mid = c.getBoundingClientRect().top + c.clientHeight / 2;
+  let best = null, bd = Infinity;
+  c.querySelectorAll('.m-card').forEach(el => { const r = el.getBoundingClientRect(); const d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = el; } });
+  if (best) mZoomOut(+best.dataset.i, best.querySelector('.m-card-img'));
+});
 // Glide one image from where it was (r0) to where it now is, while the rest fades in
 function mGlide(el, r0, fadeEls) {
   const r1 = el.getBoundingClientRect();

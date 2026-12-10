@@ -54,6 +54,7 @@
   }
 
   document.addEventListener('mousemove', function (e) {
+    if (window.STATUS_LOCKED) return; // the page is writing its own hint (e.g. phones)
     var h = findHint(e.target);
     if (h) {
       bar.textContent = h.label;
