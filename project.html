@@ -491,7 +491,12 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .vt-label:hover  { color: #000; }
 #view-toggle:hover .vt-label       { color: rgba(0,0,0,0.45); }
 #view-toggle:hover .vt-label:hover { color: #000; }
-@media (max-width:768px) { #view-toggle { display: none !important; } }
+/* Phones: the Case Study / Gallery pill sits bottom-right, in thumb reach
+   (same spot as the Project | Object switch on the Work page) */
+@media (max-width:768px) {
+  #view-toggle { left: auto; top: auto; right: 25px; bottom: 38px; }
+  #view-toggle .vt-label { font-size: 12px; }
+}
 </style>
 <style>
 /* ═══ Block layout — flow, scaled by --u (1 Figma px at 1440 wide) ═══ */
@@ -1244,7 +1249,7 @@ const isMobile = window.matchMedia('(max-width:768px)').matches;
 
 function renderAll() {
   renderCard();
-  if (isMobile) { buildMobileProject(); if (!MPW.running) { MPW.running = true; requestAnimationFrame(mpFrame); } return; }
+  if (isMobile) { buildMobileProject(); if (!MPW.running) { MPW.running = true; requestAnimationFrame(mpFrame); } setupGallery(); return; }
   renderBlocks();
   layout();
   randomiseSlots();
@@ -1321,6 +1326,17 @@ if (window.parent !== window) window.parent.postMessage({ type: 'cms-ready', slu
     const clipRect = clip.getBoundingClientRect();
     const centerY = clipRect.top + clipRect.height / 2;
     let best = 0, bestDist = Infinity;
+    if (isMobile) { // phones: the image nearest the middle of the screen
+      const cy = window.innerHeight / 2;
+      document.querySelectorAll('#mp-images .mp-img').forEach(el => {
+        const idx = srcMap[bgSrc(el)];
+        if (idx === undefined) return;
+        const r = el.getBoundingClientRect();
+        const d = Math.abs((r.top + r.bottom) / 2 - cy);
+        if (d < bestDist) { bestDist = d; best = idx; }
+      });
+      return best;
+    }
     document.querySelectorAll('#page .img-slot').forEach(el => {
       const idx = srcMap[bgSrc(el)];
       if (idx === undefined) return;
@@ -1337,6 +1353,15 @@ if (window.parent !== window) window.parent.postMessage({ type: 'cms-ready', slu
     const target = imgs[idx];
     if (!target) return;
     const want = target.src.replace(/^\.\//, '');
+    if (isMobile) { // phones: scroll the page so that image sits mid-screen
+      let m = null;
+      document.querySelectorAll('#mp-images .mp-img').forEach(s => { if (!m && bgSrc(s) === want) m = s; });
+      if (!m || !MPW.mp) return;
+      const r = m.getBoundingClientRect();
+      const sc = MPW.mp.scrollHeight > MPW.mp.clientHeight + 1 ? MPW.mp : document.scrollingElement;
+      sc.scrollTop += r.top + r.height / 2 - window.innerHeight / 2;
+      return;
+    }
     let el = null;
     document.querySelectorAll('#page .img-slot').forEach(s => {
       if (!el && bgSrc(s) === want) el = s;

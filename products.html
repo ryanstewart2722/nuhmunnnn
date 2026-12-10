@@ -1527,7 +1527,7 @@ function buildMobileLayout() {
       t.className = 'm-tile';
       t.dataset.i = i;
       t.style.backgroundImage = 'url(' + JSON.stringify(p.img) + ')';
-      t.addEventListener('click', () => mZoomIn(i, t));
+      t.addEventListener('click', () => mZoomIn(i));
       grid.appendChild(t);
     });
     container.appendChild(grid);
@@ -1535,7 +1535,7 @@ function buildMobileLayout() {
     // Zoomed in: tapping an object opens its project (like desktop); one with no
     // project page steps back out. The "−" bubble always steps back out.
     mObjects().forEach((p, i) => {
-      const c = mCard(p.img, 1399 / 1043, p, p.href, p.href ? null : () => mZoomOut(i, c.querySelector('.m-card-img')));
+      const c = mCard(p.img, 1399 / 1043, p, p.href, p.href ? null : () => mZoomOut(i));
       c.dataset.i = i;
       container.appendChild(c);
     });
@@ -1565,39 +1565,83 @@ document.getElementById('m-zoom-out').addEventListener('click', () => {
   const mid = c.getBoundingClientRect().top + c.clientHeight / 2;
   let best = null, bd = Infinity;
   c.querySelectorAll('.m-card').forEach(el => { const r = el.getBoundingClientRect(); const d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = el; } });
-  if (best) mZoomOut(+best.dataset.i, best.querySelector('.m-card-img'));
+  if (best) mZoomOut(+best.dataset.i);
 });
-// Glide one image from where it was (r0) to where it now is, while the rest fades in
-function mGlide(el, r0, fadeEls) {
-  const r1 = el.getBoundingClientRect();
-  const k = r0.width / r1.width;
-  el.style.transformOrigin = '0 0';
-  el.style.transition = 'none';
-  el.style.transform = 'translate(' + (r0.left - r1.left) + 'px,' + (r0.top - r1.top) + 'px) scale(' + k + ')';
-  el.style.position = 'relative'; el.style.zIndex = '5';
-  fadeEls.forEach(f => { f.style.transition = 'none'; f.style.opacity = '0'; });
-  el.offsetHeight;
-  el.style.transition = 'transform ' + M_MS + 'ms ' + M_EASE;
-  el.style.transform = 'none';
-  fadeEls.forEach(f => { f.style.transition = 'opacity ' + (M_MS * 0.7) + 'ms ease ' + (M_MS * 0.4) + 'ms'; f.style.opacity = '1'; });
-  setTimeout(() => { el.style.transition = ''; el.style.transform = ''; el.style.zIndex = ''; el.style.position = ''; }, M_MS + 40);
+// Camera zoom (phones) — like desktop, the whole grid zooms around the tapped
+// object as one continuous move: neighbours fly outward as it grows, and the
+// full-size list is revealed underneath. The tapped object stays locked between
+// the two layouts the whole way, so it reads as one camera, not a swap.
+const M_CAM_MS = 720;
+let mAnimating = false;
+function mLayer(container) {
+  // a frozen copy of what's on screen right now (incl. off-screen neighbours)
+  const r = container.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.style.cssText = 'position:absolute;left:0;top:0;width:' + r.width + 'px;transform-origin:0 0;will-change:transform,opacity;background:#fff;';
+  const inner = container.cloneNode(true);
+  inner.removeAttribute('id');
+  inner.style.cssText = 'display:block;height:auto;overflow:visible;margin:0;transform:translateY(' + (-container.scrollTop) + 'px);';
+  layer.appendChild(inner);
+  return layer;
 }
-function mZoomIn(i, tile) {
+function mCamera(i, fromSel, toSel, build) {
+  if (mAnimating) return;
   const container = document.getElementById('mobile-layout');
-  const r0 = tile.getBoundingClientRect();
-  mZoomed = true; buildMobileLayout();
-  const card = container.querySelector('.m-card[data-i="' + i + '"]');
-  container.scrollTop = card.offsetTop - parseFloat(getComputedStyle(container).paddingTop);
-  const img = card.querySelector('.m-card-img');
-  mGlide(img, r0, [...container.querySelectorAll('.m-card-img')].filter(x => x !== img).concat([...container.querySelectorAll('.m-card-rule, .m-card-meta')]));
+  const box = container.getBoundingClientRect();
+  const fromEl = container.querySelector(fromSel);
+  if (!fromEl) { build(); return; }
+  const A = fromEl.getBoundingClientRect();
+  const stage = document.createElement('div');
+  stage.style.cssText = 'position:fixed;left:' + box.left + 'px;top:' + box.top + 'px;width:' + box.width + 'px;height:' + box.height + 'px;overflow:hidden;z-index:250;pointer-events:none;background:#fff;';
+  const fromL = mLayer(container);
+  build(); // the real layout switches underneath, already scrolled into place
+  const toEl = container.querySelector(toSel);
+  const B = toEl.getBoundingClientRect();
+  const toL = mLayer(container);
+  stage.appendChild(toL); stage.appendChild(fromL);
+  document.body.appendChild(stage);
+  container.style.visibility = 'hidden';
+  mAnimating = true;
+  // focal points in stage coords
+  const ax = A.left + A.width / 2 - box.left, ay = A.top + A.height / 2 - box.top;
+  const bx = B.left + B.width / 2 - box.left, by = B.top + B.height / 2 - box.top;
+  const k = B.width / A.width; // how much bigger the object is in the "to" layout
+  const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const smooth = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const t0 = performance.now();
+  function frame(now) {
+    const p = Math.min(1, (now - t0) / M_CAM_MS), e = ease(p);
+    const sF = Math.pow(k, e);           // "from" layer grows/shrinks by k overall
+    const sT = Math.pow(k, e - 1);       // "to" layer arrives at 1
+    const cx = ax + (bx - ax) * e, cy = ay + (by - ay) * e; // the focal object glides
+    fromL.style.transform = 'translate(' + (cx - sF * ax) + 'px,' + (cy - sF * ay) + 'px) scale(' + sF + ')';
+    toL.style.transform = 'translate(' + (cx - sT * bx) + 'px,' + (cy - sT * by) + 'px) scale(' + sT + ')';
+    fromL.style.opacity = String(1 - smooth(0.35, 0.85, p));
+    if (p < 1) { requestAnimationFrame(frame); return; }
+    container.style.visibility = '';
+    stage.remove();
+    mAnimating = false;
+  }
+  frame(t0);
+  requestAnimationFrame(frame);
 }
-function mZoomOut(i, img) {
+function mZoomIn(i) {
   const container = document.getElementById('mobile-layout');
-  const r0 = img.getBoundingClientRect();
-  mZoomed = false; buildMobileLayout();
-  const tile = container.querySelector('.m-tile[data-i="' + i + '"]');
-  container.scrollTop = Math.max(0, tile.offsetTop - container.clientHeight / 2 + tile.offsetHeight / 2);
-  mGlide(tile, r0, [...container.querySelectorAll('.m-tile')].filter(x => x !== tile));
+  mCamera(i, '.m-tile[data-i="' + i + '"]', '.m-card[data-i="' + i + '"] .m-card-img', () => {
+    mZoomed = true; buildMobileLayout();
+    const card = container.querySelector('.m-card[data-i="' + i + '"]');
+    container.scrollTop = card.offsetTop - parseFloat(getComputedStyle(container).paddingTop);
+    mHint();
+  });
+}
+function mZoomOut(i) {
+  const container = document.getElementById('mobile-layout');
+  mCamera(i, '.m-card[data-i="' + i + '"] .m-card-img', '.m-tile[data-i="' + i + '"]', () => {
+    mZoomed = false; buildMobileLayout();
+    const tile = container.querySelector('.m-tile[data-i="' + i + '"]');
+    container.scrollTop = Math.max(0, tile.offsetTop - container.clientHeight / 2 + tile.offsetHeight / 2);
+    mHint();
+  });
 }
 function mSetView(v) {
   if (v === mView && !(v === 'object' && mZoomed)) return;
