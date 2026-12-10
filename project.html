@@ -929,7 +929,10 @@ function applyOpenness(v) {
   const isOpenNow = v > 0.5;
   card.classList.toggle('open', isOpenNow);
   toggle.classList.toggle('closed', !isOpenNow);
-  card.style.maxHeight = (CARD.hClosed + v * (openMaxH - CARD.hClosed)) + 'px';
+  // Grow to the content's real height (not the whole window), so every frame of the
+  // animation is visible — otherwise opening races through the visible part
+  const full = Math.max(CARD.hClosed, Math.min(openMaxH, card.scrollHeight));
+  card.style.maxHeight = (CARD.hClosed + v * (full - CARD.hClosed)) + 'px';
   cardBody.style.opacity = String(v);
   cardBody.style.pointerEvents = v > 0.05 ? 'auto' : 'none';
 }
@@ -938,8 +941,10 @@ function updateCardOpenness() {
   if (manualOverride === null) {
     openness = scrollDrivenOpenness();
   } else {
-    openness += (manualOverride - openness) * EASE;
-    if (Math.abs(manualOverride - openness) < 0.002) openness = manualOverride;
+    // Timed ease-in-out, same feel opening and closing
+    const t = Math.min(1, (performance.now() - tween.t0) / TWEEN_MS);
+    const k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    openness = t >= 1 ? manualOverride : tween.from + (manualOverride - tween.from) * k;
     // A click keeps the card as the visitor left it while they scroll. Hand control
     // back to scrolling only once the scroll position agrees (e.g. opened mid-page →
     // stays open until they scroll back to the top, where it would be open anyway).
@@ -949,8 +954,11 @@ function updateCardOpenness() {
 }
 
 // ── Main card open/close (click pins it; the pin lets go once scrolling agrees) ──
+const TWEEN_MS = 520;
+const tween = { from: 1, t0: 0 };
 function toggleCard() {
   manualOverride = openness > 0.5 ? 0 : 1;
+  tween.from = openness; tween.t0 = performance.now();
 }
 function toggleSection(head) {
   const body = head.nextElementSibling;
