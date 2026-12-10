@@ -598,6 +598,7 @@ function toggleSec(head) {
     card.classList.toggle('card-min', !open);
     document.body.classList.toggle('about-min', !open);
     if (!open) document.getElementById('about-scroll').scrollTop = 0;
+    if (open && openPanel) showPanel(null); // opening About puts the colour picker / emojis away
   }
 }
 
@@ -609,6 +610,11 @@ let openPanel = null;
 
 function showPanel(name) {
   openPanel = name;
+  // Phones: opening the colour picker or emoji keyboard folds the About card away
+  if (name && window.matchMedia('(max-width: 760px)').matches) {
+    const about = document.getElementById('sec-about');
+    if (about && about.classList.contains('open')) toggleSec(about.querySelector('.sec-head'));
+  }
   colorPanel.classList.toggle('open', name === 'color');
   emojiPanel.classList.toggle('open', name === 'emoji');
 }
