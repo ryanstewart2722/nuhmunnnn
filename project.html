@@ -509,7 +509,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .blk-strip .row.dragging { cursor: grabbing; user-select: none; }
 .blk-strip .row > div { flex-shrink: 0; }
 .blk-strip .img-slot { height: calc(var(--u) * 198); }
-.blk-label { margin-left: calc(var(--u) * 10); font-size: 20px; }
+.blk-label, .blk-strip .strip-head { margin-left: calc(var(--u) * 10); font-size: 20px; }
 .blk-text { margin-left: calc(var(--u) * 10); width: calc(var(--u) * 709); font-size: 14px; line-height: 1.45; }
 .blk-text.center { margin-left: auto; margin-right: auto; text-align: center; }
 .blk-text p + p { margin-top: 0.9em; }
@@ -673,13 +673,16 @@ const RENDER = {
   },
   strip(b) {
     const ims = b.images || [];
-    return [h('div', { class: 'row' }, ims.map(im => {
+    const head = b.heading ? h('div', { class: 'strip-head', text: b.heading }) : null;
+    const row = h('div', { class: 'row' }, ims.map(im => {
       const s = slot(im, 4, 3);
       const r = (im.w && im.h) ? im.w / im.h : 4 / 3;
       const wrap = h('div', null, [s, cap(im.caption, b)]);
       wrap.style.width = 'calc(var(--u) * ' + (198 * r).toFixed(2) + ')';
       return wrap;
-    }))];
+    }));
+    if (head) row.style.marginTop = 'calc(var(--u) * ' + (b.headGap == null ? 21 : b.headGap) + ')';
+    return [head, row];
   },
   label(b) { return [document.createTextNode(b.text || '')]; },
   text(b) { return paras(b.text); },
@@ -694,17 +697,33 @@ const RENDER = {
     return b.layout === 'vertical' ? [h('div', { class: 'col' }, inner)] : inner;
   },
   next(b) {
-    const target = (SITE.projects || {})[b.project] || {};
+    const n = nextCard(b);
     const card = h('div', { class: 'next-card', onclick: () => go(cmsProjectUrl(b.project)) }, [
-      h('p', { class: 't', text: b.title || target.title || '' }),
-      h('div', { class: 'm' }, [h('span', { text: b.year || target.year || '' }), h('span', { text: b.client || target.client || '' })]),
+      h('p', { class: 't', text: n.title }),
+      h('div', { class: 'm' }, [h('span', { text: n.year }), h('span', { text: n.client })]),
     ]);
-    if (b.img && b.img.src) card.style.backgroundImage = bgUrl(b.img.src);
+    if (n.img) card.style.backgroundImage = bgUrl(n.img);
     card.style.height = 'calc(var(--u) * ' + (b.height || 306) + ')';
     return [h('div', { class: 'next-label', text: b.label || 'Next Project' }), card];
   },
 };
 
+// Next-project card: everything comes from the project it links to
+// (its card image/title/text color, else its title/year/client and first wide image)
+function nextCard(b) {
+  const t = (SITE.projects || {})[b.project] || {};
+  const c = t.card || {};
+  let img = (c.img && c.img.src) || (b.img && b.img.src) || '';
+  if (!img) {
+    const bl = (t.blocks || []).find(x => (x.type === 'full' || x.type === 'full-slideshow') && x.images && x.images[0] && x.images[0].src)
+      || (t.blocks || []).find(x => x.images && x.images[0] && x.images[0].src);
+    if (bl) img = bl.images[0].src;
+  }
+  return {
+    img, dark: c.dark != null ? !!c.dark : !!b.dark,
+    title: c.title || b.title || t.title || '', year: c.year || b.year || t.year || '', client: c.client || b.client || t.client || '',
+  };
+}
 function go(url) { if (window.goTo) window.goTo(url); else location.href = url; }
 
 function renderBlocks() {
@@ -716,7 +735,7 @@ function renderBlocks() {
     const fn = RENDER[b.type];
     if (!fn) return;
     const el = h('section', {
-      class: 'blk blk-' + b.type + (b.edge ? ' edge' : '') + (b.dark ? ' dark' : '') +
+      class: 'blk blk-' + b.type + (b.edge ? ' edge' : '') + ((b.type === 'next' ? nextCard(b).dark : b.dark) ? ' dark' : '') +
              (b.align === 'center' ? ' center' : '') + (b.type === 'video' ? ' v-' + (b.layout || 'full') : ''),
       'data-i': i,
     }, fn(b, i));
@@ -1079,16 +1098,16 @@ function buildMobileProject() {
   mp.appendChild(imgs);
 
   if (next) {
-    const t = (SITE.projects || {})[next.project] || {};
+    const n = nextCard(next);
     mp.appendChild(h('span', { class: 'mp-next-label', text: next.label || 'Next Project' }));
     const bg = h('div', { class: 'mp-next-bg' });
-    if (next.img && next.img.src) bg.style.backgroundImage = bgUrl(next.img.src);
+    if (n.img) bg.style.backgroundImage = bgUrl(n.img);
     const c = h('div', { class: 'mp-next-card', onclick: () => go(cmsProjectUrl(next.project)) }, [
       bg,
-      h('p', { class: 'mp-next-title', text: next.title || t.title || '' }),
-      h('div', { class: 'mp-next-meta' }, [h('span', { text: next.year || t.year || '' }), h('span', { text: next.client || t.client || '' })]),
+      h('p', { class: 'mp-next-title', text: n.title }),
+      h('div', { class: 'mp-next-meta' }, [h('span', { text: n.year }), h('span', { text: n.client })]),
     ]);
-    if (next.dark) c.querySelectorAll('.mp-next-title, .mp-next-meta').forEach(n => (n.style.color = '#1a1a1a'));
+    if (n.dark) c.querySelectorAll('.mp-next-title, .mp-next-meta').forEach(n => (n.style.color = '#1a1a1a'));
     mp.appendChild(c);
   }
 }

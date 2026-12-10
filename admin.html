@@ -627,7 +627,7 @@ function newBlock(type) {
   if (type === 'single' || type === 'full') b.images = [emptyImg()];
   if (type === 'two' || type === 'stagger') b.images = [emptyImg(), emptyImg()];
   if (type.endsWith('slideshow') || type === 'strip') b.images = [];
-  if (type === 'strip') b.space = 24;
+  if (type === 'strip') { b.space = 50; b.heading = 'Behind the Scenes:'; b.headGap = 21; }
   if (type === 'text') { b.text = ''; b.align = 'left'; }
   if (type === 'label') { b.text = 'Behind the Scenes:'; b.space = 50; }
   if (type === 'video') { b.video = { src: '', caption: '' }; b.layout = 'full'; }
@@ -852,6 +852,8 @@ function blockCard(p, b, i) {
   if (b.type.endsWith('slideshow') || b.type === 'strip') {
     const wide = b.type === 'full-slideshow', strip = b.type === 'strip';
     const tw = wide ? 150 : strip ? 110 : 96, ratio = wide ? '1398/906' : strip ? null : '709/906';
+    if (strip) body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Heading above the strip'),
+      el('input', { class: 'box', value: b.heading || '', placeholder: 'e.g. Behind the Scenes: (leave empty for none)', oninput: e => { b.heading = e.target.value; changed(); } })));
     const row = el('div', { class: 'tiles' });
     imgs.forEach((im, k) => row.appendChild(tile(im, { w: tw, ratio: ratio || (im.w ? im.w + '/' + im.h : '4/3'), onSet: r => { Object.assign(im, r); rerender(); }, onRemove: () => { imgs.splice(k, 1); rerender(); } })));
     const addT = el('button', { class: 'add-tile', style: { width: tw + 'px', aspectRatio: ratio || '4/3' }, onclick: async () => {
@@ -864,7 +866,7 @@ function blockCard(p, b, i) {
     row.appendChild(addT);
     sortable(row, { item: '.tile-wrap', onEnd: (a, c) => { moveItem(imgs, a, c); rerender(); } });
     body.appendChild(row);
-    body.appendChild(el('p', { class: 'hint', style: 'margin:0' }, strip ? 'Images keep their own shape and sit in one row. Drag to reorder.' : 'Visitors click left/right to move through these. Drag to reorder — the first one shows first.'));
+    body.appendChild(el('p', { class: 'hint', style: 'margin:0' }, strip ? 'Images keep their own shape and sit in one row — if there are more than fit, visitors scroll it sideways. Drag to reorder.' : 'Visitors click left/right to move through these. Drag to reorder — the first one shows first.'));
   }
   if (b.type === 'video') {
     const v = b.video = b.video || { src: '', caption: '' };
@@ -880,15 +882,18 @@ function blockCard(p, b, i) {
     body.appendChild(el('input', { class: 'box', value: b.text || '', placeholder: 'Heading text', oninput: e => { b.text = e.target.value; changed(); } }));
   }
   if (b.type === 'next') {
-    const t = site.projects[b.project] || {};
+    const t = site.projects[b.project];
     body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Links to'), projectSelect(b.project, v => { b.project = v; rerender(); }, '— Pick a project —')));
-    b.img = b.img || { src: '' };
-    body.appendChild(el('div', { class: 'tiles' }, tile(b.img, { w: 470, ratio: '1440/' + (b.height || 306), noCaption: true, label: '+ Add a wide image', onSet: r => { Object.assign(b.img, r); rerender(); } })));
-    body.appendChild(el('div', { class: 'row' },
-      el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Title'), el('input', { class: 'box', value: b.title || '', placeholder: t.title || '', oninput: e => { b.title = e.target.value; changed(); } })),
-      el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Year'), el('input', { class: 'box', value: b.year || '', placeholder: t.year || '', oninput: e => { b.year = e.target.value; changed(); } })),
-      el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Client'), el('input', { class: 'box', value: b.client || '', placeholder: t.client || '', oninput: e => { b.client = e.target.value; changed(); } }))));
-    body.appendChild(seg([[false, 'White text'], [true, 'Dark text']], !!b.dark, val => { b.dark = val; changed(); render(); }));
+    if (t) {
+      // The card belongs to the linked project: set it once, it shows wherever that project is "Next"
+      const c = t.card = t.card || { img: { src: '' }, dark: false };
+      c.img = c.img || { src: '' };
+      body.appendChild(el('p', { class: 'hint', style: 'margin:0' }, 'This card fills in from “' + (t.title || b.project) + '”. Changes here update it everywhere that project is shown as the next one. Leave a field empty to use the project’s own.'));
+      body.appendChild(el('div', { class: 'tiles' }, tile(c.img, { w: 470, ratio: '1440/' + (b.height || 306), noCaption: true, label: '+ Add a wide image (otherwise its first wide image is used)', onSet: r => { Object.assign(c.img, r); rerender(); } })));
+      const f = (k, label) => el('label', { class: 'field', style: 'margin:0' }, el('span', null, label), el('input', { class: 'box', value: c[k] || '', placeholder: t[k] || '', oninput: e => { if (e.target.value) c[k] = e.target.value; else delete c[k]; changed(); } }));
+      body.appendChild(el('div', { class: 'row' }, f('title', 'Title'), f('year', 'Year'), f('client', 'Client')));
+      body.appendChild(seg([[false, 'White text'], [true, 'Dark text']], !!c.dark, val => { c.dark = val; changed(); render(); }));
+    }
   }
   return el('div', { class: 'block' + (ui.collapsed.has(b.id) ? ' collapsed' : ''), 'data-id': b.id }, head, body);
 }
@@ -1152,9 +1157,10 @@ function renderAbout(main) {
   try {
     const r = await Store.load();
     site = r.draft; published = r.published;
+    if (window.cmsNormalize) { cmsNormalize(site); cmsNormalize(published); }
   } catch (e) {
     canSave = false;
-    site = await Store.loadReadOnly(); published = clone(site);
+    site = await Store.loadReadOnly(); if (window.cmsNormalize) cmsNormalize(site); published = clone(site);
     document.body.classList.add('has-banner');
     const b = $('#banner'); b.classList.add('show');
     b.textContent = e.message === 'not-editor'

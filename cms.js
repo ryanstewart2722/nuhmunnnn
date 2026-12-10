@@ -53,6 +53,42 @@ window.SUPABASE = {
   var isDraft = window.CMS_DRAFT;
   window.SITE = window.SITE || {};
 
+  // Bring older content up to date (safe to run any number of times):
+  // • a Heading directly above an Image strip becomes the strip's own heading,
+  //   so "Behind the Scenes" always travels with its strip
+  // • a Next-project card's image/title/text color move onto the project it
+  //   links to, so pointing a card at a project fills everything in by itself
+  window.cmsNormalize = function (site) {
+    var projects = (site && site.projects) || {};
+    Object.keys(projects).forEach(function (slug) {
+      var blocks = projects[slug].blocks || [];
+      for (var i = 0; i < blocks.length - 1; i++) {
+        var a = blocks[i], b = blocks[i + 1];
+        if (a.type === 'label' && b.type === 'strip' && b.heading == null) {
+          b.heading = a.text || '';
+          b.headGap = b.space == null ? 21 : b.space;
+          b.space = a.space == null ? 60 : a.space;
+          blocks.splice(i, 1);
+        }
+      }
+    });
+    Object.keys(projects).forEach(function (slug) {
+      (projects[slug].blocks || []).forEach(function (b) {
+        if (b.type !== 'next') return;
+        var t = projects[b.project];
+        if (t && !t.card && ((b.img && b.img.src) || b.title || b.year || b.client)) {
+          t.card = { img: b.img && b.img.src ? b.img : { src: '' }, dark: !!b.dark };
+          if (b.title && b.title !== t.title) t.card.title = b.title;
+          if (b.year && b.year !== t.year) t.card.year = b.year;
+          if (b.client && b.client !== t.client) t.card.client = b.client;
+        }
+        if (t && t.card) { delete b.img; delete b.dark; delete b.title; delete b.year; delete b.client; }
+      });
+    });
+    return site;
+  };
+  window.cmsNormalize(window.SITE);
+
   // Keep drafts in preview: internal links carry ?draft=1 along
   if (isDraft) {
     document.addEventListener('click', function (e) {
