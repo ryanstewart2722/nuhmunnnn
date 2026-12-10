@@ -619,15 +619,18 @@ const TYPES = {
   full:              { name: 'Full-width image',    desc: 'Horizontal, wall to wall',     icon: R(2, 3, 42, 20) + L(2, 26, 10) },
   'single-slideshow':{ name: 'Vertical slideshow',  desc: 'Click through portraits',      icon: R(16, 2, 14, 20) + R(12, 5, 3, 14, .08) + R(31, 5, 3, 14, .08) + L(18, 25, 10) },
   'full-slideshow':  { name: 'Full-width slideshow',desc: 'Click through wide images',    icon: R(2, 3, 42, 20) + `<circle cx="19" cy="27" r="1.3" fill="#1a1a1a" fill-opacity=".6"/><circle cx="23" cy="27" r="1.3" fill="#1a1a1a" fill-opacity=".25"/><circle cx="27" cy="27" r="1.3" fill="#1a1a1a" fill-opacity=".25"/>` },
-  strip:             { name: 'Image strip',         desc: 'Row of small images',          icon: R(2, 9, 8, 11) + R(12, 9, 14, 11) + R(28, 9, 7, 11) + R(37, 9, 7, 11) },
+  strip:             { name: 'Behind the Scenes',   desc: 'Heading + sideways image row', icon: '<rect x="2" y="2" width="16" height="2.4" rx="1" fill="#1a1a1a" fill-opacity=".55"/>' + R(2, 9, 8, 11) + R(12, 9, 14, 11) + R(28, 9, 7, 11) + R(37, 9, 7, 11) },
+  // Same block as Behind the Scenes on the site (a strip), just without the heading
+  carousel:          { name: 'Carousel',            desc: 'Sideways image row, no heading', icon: R(2, 7, 8, 13) + R(12, 7, 14, 13) + R(28, 7, 7, 13) + R(37, 7, 7, 13) },
   video:             { name: 'Video',               desc: 'Plays on its own, muted',      icon: R(2, 3, 42, 22) + '<path d="M20 9.5v9l7.5-4.5z" fill="#fff"/>' },
   text:              { name: 'Text paragraph',      desc: 'A few lines of writing',       icon: L(4, 7, 38) + L(4, 12, 38) + L(4, 17, 38) + L(4, 22, 24) },
   label:             { name: 'Heading',             desc: 'e.g. “Behind the Scenes:”',     icon: `<rect x="4" y="12" width="24" height="4" rx="1" fill="#1a1a1a" fill-opacity=".55"/>` },
   next:              { name: 'Next project',        desc: 'Wide card linking onward',     icon: R(2, 9, 42, 17, .7) + L(2, 4, 12) + '<rect x="5" y="12" width="10" height="1.6" rx=".8" fill="#fff"/>' },
 };
-const PICKER_ORDER = ['single', 'two', 'full', 'single-slideshow', 'full-slideshow', 'stagger', 'strip', 'video', 'text', 'label', 'next'];
+const PICKER_ORDER = ['single', 'two', 'full', 'single-slideshow', 'full-slideshow', 'stagger', 'strip', 'carousel', 'video', 'text', 'label', 'next'];
 const emptyImg = () => ({ src: '', caption: '' });
 function newBlock(type) {
+  if (type === 'carousel') return Object.assign(newBlock('strip'), { heading: '', carousel: true });
   const b = { id: uid(), type, space: 60 };
   if (type === 'single' || type === 'full') b.images = [emptyImg()];
   if (type === 'two' || type === 'stagger') b.images = [emptyImg(), emptyImg()];
@@ -835,7 +838,7 @@ function rowsEditor(rows, placeholders, opts = {}) {
 }
 
 function blockCard(p, b, i) {
-  const T = TYPES[b.type] || { name: b.type, icon: '' };
+  const T = (b.type === 'strip' && b.carousel ? TYPES.carousel : TYPES[b.type]) || { name: b.type, icon: '' };
   const head = el('div', { class: 'block-head', onclick: e => { if (!e.target.closest('input,button')) scrollPreviewTo(i); } },
     el('span', { class: 'grip' }, '⋮⋮'),
     el('span', { html: svg(T.icon) }),
@@ -862,7 +865,7 @@ function blockCard(p, b, i) {
   if (b.type.endsWith('slideshow') || b.type === 'strip') {
     const wide = b.type === 'full-slideshow', strip = b.type === 'strip';
     const tw = wide ? 150 : strip ? 110 : 96, ratio = wide ? '1398/906' : strip ? null : '709/906';
-    if (strip) body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Heading above the strip'),
+    if (strip && !b.carousel) body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Heading above the strip'),
       el('input', { class: 'box', value: b.heading || '', placeholder: 'e.g. Behind the Scenes: (leave empty for none)', oninput: e => { b.heading = e.target.value; changed(); } })));
     const row = el('div', { class: 'tiles' });
     imgs.forEach((im, k) => row.appendChild(tile(im, { w: tw, ratio: ratio || (im.w ? im.w + '/' + im.h : '4/3'), onSet: r => { Object.assign(im, r); rerender(); }, onRemove: () => { imgs.splice(k, 1); rerender(); } })));

@@ -432,13 +432,15 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     background-position: center;
     background-repeat: no-repeat;
   }
+  /* Title and year/client share one row; a long title gets "…" instead of running into them */
+  .mp-next-row { position: absolute; left: 10px; right: 10px; top: 12px; z-index: 2; display: flex; gap: 12px; align-items: baseline; }
   .mp-next-title {
-    position: absolute; left: 10px; top: 12px; right: 110px; z-index: 2; margin: 0;
+    flex: 1 1 auto; min-width: 0; margin: 0;
     font-family: 'ABCDiatype', Arial, sans-serif;
     font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .mp-next-meta {
-    position: absolute; right: 10px; top: 12px; z-index: 2;
+    flex: 0 0 auto; white-space: nowrap;
     font-family: 'ABCDiatype', Arial, sans-serif;
     font-size: 13px; color: #fff;
     display: flex; gap: 10px;
@@ -1148,8 +1150,10 @@ function buildMobileProject() {
     if (n.img) bg.style.backgroundImage = bgUrl(n.img);
     const c = h('div', { class: 'mp-next-card', onclick: () => go(cmsProjectUrl(next.project)) }, [
       bg,
-      h('p', { class: 'mp-next-title', text: n.title }),
-      h('div', { class: 'mp-next-meta' }, [h('span', { text: n.year }), h('span', { text: n.client })]),
+      h('div', { class: 'mp-next-row' }, [
+        h('p', { class: 'mp-next-title', text: n.title }),
+        h('div', { class: 'mp-next-meta' }, [h('span', { text: n.year }), h('span', { text: n.client })]),
+      ]),
     ]);
     if (n.dark) c.querySelectorAll('.mp-next-title, .mp-next-meta').forEach(n => (n.style.color = '#1a1a1a'));
     mp.appendChild(c);
