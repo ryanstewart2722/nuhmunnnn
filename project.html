@@ -345,7 +345,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 
   #mp-widget-scroll {
     overflow-y: auto;
-    max-height: calc(62vh - 44px);
+    max-height: calc(62vh - 44px); /* replaced in JS by the room left above the footer */
     scrollbar-width: none;
     -ms-overflow-style: none;
     padding: 0 16px 16px;
@@ -1105,10 +1105,22 @@ function buildMobileProject() {
 
   const btn = mpWidget.querySelector('#mp-toggle');
   MPW.widget = mpWidget; MPW.scroll = scroll; MPW.btn = btn; MPW.mp = mp;
-  MPW.openness = 1; MPW.pin = null;
-  const tog = () => { MPW.pin = MPW.openness > 0.5 ? 0 : 1; MPW.from = MPW.openness; MPW.t0 = performance.now(); };
-  mpWidget.addEventListener('click', () => { if (MPW.openness <= 0.5) tog(); });
-  head.addEventListener('click', e => { if (MPW.openness > 0.5) { e.stopPropagation(); tog(); } });
+  MPW.H = null; MPW.pin = null;
+  const isOpen = () => mpWidget.classList.contains('open');
+  const tog = () => mpPinTo(isOpen() ? 'closed' : 'open');
+  mpWidget.addEventListener('click', () => { if (!isOpen()) tog(); });
+  head.addEventListener('click', e => { if (isOpen()) { e.stopPropagation(); tog(); } });
+  // Opening a section: once it has unfolded, bring it fully into view inside the card
+  scroll.addEventListener('click', e => {
+    const hd = e.target.closest('.card-section-head');
+    if (!hd) return;
+    setTimeout(() => {
+      const body = hd.nextElementSibling;
+      if (!body || body.classList.contains('collapsed')) return;
+      const sr = scroll.getBoundingClientRect(), br = body.getBoundingClientRect(), hr = hd.getBoundingClientRect();
+      if (br.bottom > sr.bottom) scroll.scrollBy({ top: Math.min(br.bottom - sr.bottom + 8, hr.top - sr.top), behavior: 'smooth' });
+    }, 480);
+  });
   btn.addEventListener('click', e => { e.stopPropagation(); tog(); });
 
   const imgs = h('div', { id: 'mp-images' });
@@ -1163,37 +1175,61 @@ function buildMobileProject() {
 // Mobile info card — same behaviour as the desktop card: open at the top, closes
 // continuously as you scroll through the first image, a tap pins it open/closed
 // (timed ease, same 520ms curve) until scrolling agrees again.
-const MPW = { openness: 1, pin: null, from: 1, t0: 0 };
+// Mobile info card ⇄ first image
+//  • The first image always starts 10px below the card while you're at the top of
+//    the page: open the card (or a section in it) and the images are pushed down;
+//    fold the card and they travel back up under its title bar.
+//  • Scrolling down closes the card in step with the scroll — its bottom edge rides
+//    on the first image.
+//  • Tapping opens the card all the way (as tall as the screen allows; anything
+//    longer scrolls inside it); opening a section grows the card to show it.
+const MPW = { H: null, pin: null, from: 0, t0: 0, P: null, lastS: 0 };
 const MP_CLOSED_H = 44;
-function mpScrollOpenness() {
-  const first = MPW.first && MPW.first.firstElementChild;
-  if (!first) return 1;
-  // The card closes over exactly the scroll distance it gives up, so its bottom
-  // edge travels with the first image (which starts right under the open card).
-  const span = Math.max(1, (MPW.baseFull || 300) - MP_CLOSED_H);
-  return 1 - Math.min(1, Math.max(0, MPW.mp.scrollTop / span));
+const MP_TWEEN_MS = 520;
+function mpFull() {
+  // Card height that shows everything (capped at the bottom of the white area)
+  const w = MPW.widget, head = w.firstElementChild;
+  const mpR = MPW.mp.getBoundingClientRect();
+  const maxH = Math.max(MP_CLOSED_H, mpR.bottom - w.offsetTop - 10);
+  MPW.scroll.style.maxHeight = Math.max(0, maxH - head.offsetHeight) + 'px';
+  return Math.min(maxH, head.offsetHeight + MPW.scroll.scrollHeight);
 }
+function mpGapTop() { return MPW.widget.offsetTop - MPW.mp.getBoundingClientRect().top - MPW.mp.clientTop; }
+function mpScrollH(s) { return Math.max(MP_CLOSED_H, (MPW.P - mpGapTop() - 10) - s); } // card bottom rides the first image
+function mpPinTo(target) { MPW.pin = target; MPW.from = MPW.H; MPW.t0 = performance.now(); }
 function mpFrame() {
   if (MPW.widget) {
-    if (MPW.pin === null) MPW.openness = mpScrollOpenness();
-    else {
-      const t = Math.min(1, (performance.now() - MPW.t0) / 520);
+    const w = MPW.widget, s = MPW.mp.scrollTop, full = mpFull();
+    if (MPW.H === null) { MPW.H = full; MPW.P = Math.round(mpGapTop() + full + 10); MPW.first.style.paddingTop = MPW.P + 'px'; MPW.atFull = true; }
+    const scrolled = Math.abs(s - MPW.lastS) > 0.5;
+    MPW.lastS = s;
+    if (MPW.pin !== null) {
+      // Tap open/close (or easing back to the scroll position) — smooth tween
+      const t = Math.min(1, (performance.now() - MPW.t0) / MP_TWEEN_MS);
       const k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      MPW.openness = t >= 1 ? MPW.pin : MPW.from + (MPW.pin - MPW.from) * k;
-      if (MPW.openness === MPW.pin && Math.abs(mpScrollOpenness() - MPW.pin) < 0.01) MPW.pin = null;
+      const to = MPW.pin === 'open' ? full : MPW.pin === 'closed' ? MP_CLOSED_H : Math.min(full, mpScrollH(s));
+      MPW.H = MPW.from + (to - MPW.from) * k;
+      if (t >= 1) { MPW.atFull = MPW.H >= full - 1; MPW.pin = null; }
+      else if (scrolled && s > 1 && MPW.pin === 'open' && t > 0.6) mpPinTo('scroll');
+    } else if (scrolled) {
+      const target = Math.min(full, mpScrollH(s));
+      // Opened over the page further down? Ease it shut instead of snapping
+      if (Math.abs(target - MPW.H) > 120) mpPinTo('scroll');
+      else { MPW.H = target; MPW.atFull = target >= full - 1; }
+    } else if (MPW.atFull) {
+      MPW.H = full; // open and resting: follow its contents (sections opening/closing)
+    } else if (s <= 1 && MPW.H > MP_CLOSED_H + 1) {
+      MPW.H = Math.min(full, MPW.H);
     }
-    const v = MPW.openness, w = MPW.widget;
-    const full = Math.max(MP_CLOSED_H, Math.min(window.innerHeight * 0.62, w.scrollHeight));
-    // Open-card height with every section folded — the first image starts just below it
-    if (!MPW.sectionOpen && Math.abs(full - (MPW.baseFull || 0)) > 0.5) {
-      MPW.baseFull = full;
-      const gapTop = w.offsetTop - MPW.mp.getBoundingClientRect().top - MPW.mp.clientTop;
-      MPW.first.style.paddingTop = Math.round(gapTop + full + 10) + 'px';
+    // At the top of the page the first image starts right under the card
+    if (s <= 1 && MPW.pin !== 'scroll') {
+      const P = Math.round(mpGapTop() + MPW.H + 10);
+      if (P !== MPW.P) { MPW.P = P; MPW.first.style.paddingTop = P + 'px'; }
     }
-    w.style.maxHeight = (MP_CLOSED_H + v * (full - MP_CLOSED_H)).toFixed(1) + 'px';
+    const v = Math.max(0, Math.min(1, (MPW.H - MP_CLOSED_H) / Math.max(1, Math.min(full, 160) - MP_CLOSED_H)));
+    w.style.maxHeight = MPW.H.toFixed(1) + 'px';
     MPW.scroll.style.opacity = String(v);
     MPW.scroll.style.pointerEvents = v > 0.05 ? 'auto' : 'none';
-    MPW.sectionOpen = [...w.querySelectorAll('.card-section-head')].some(hd => hd.nextElementSibling && !hd.nextElementSibling.classList.contains('collapsed'));
     w.classList.toggle('open', v > 0.5);
     MPW.btn.classList.toggle('closed', v <= 0.5);
     if (v < 0.01 && MPW.scroll.scrollTop) MPW.scroll.scrollTop = 0;
