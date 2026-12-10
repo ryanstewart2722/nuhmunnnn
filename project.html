@@ -317,37 +317,38 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 
   /* ─ Sticky info widget ─ */
   #mp-widget {
-    position: sticky;
-    top: 10px;
-    z-index: 50;
-    margin: 10px 10px 0;
-    background: rgba(0,0,0,0.05);
-    backdrop-filter: blur(10px) saturate(140%);
-    -webkit-backdrop-filter: blur(10px) saturate(140%);
-    border: 0.5px solid rgba(0,0,0,0.1);
+    /* Same glass card as desktop: floats over the page, starts open, closes as you
+       scroll past the first image. Height is driven every frame in JS (no CSS
+       transition — it would fight the scroll-scrubbed value). */
+    position: fixed;
+    top: 38px; left: 25px; right: 25px;
+    z-index: 150;
+    background: rgba(255,255,255,0.62);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 0.5px solid rgba(255,255,255,0.7);
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06);
+    border-radius: 20px;
     overflow: hidden;
     cursor: pointer;
-    max-height: 40px;
-    transition: max-height 0.55s cubic-bezier(0.77,0,0.175,1);
+    max-height: 44px;
+    will-change: max-height;
   }
-  #mp-widget.open {
-    max-height: 55vh;
-    cursor: default;
-  }
+  #mp-widget.open { cursor: default; }
   #mp-widget.open #mp-widget-header { cursor: pointer; }
 
   #mp-widget-header {
-    padding: 10px 10px 8px;
+    padding: 12px 16px 10px;
     user-select: none;
     -webkit-user-select: none;
   }
 
   #mp-widget-scroll {
     overflow-y: auto;
-    max-height: calc(55vh - 40px);
+    max-height: calc(62vh - 44px);
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding: 0 10px 10px;
+    padding: 0 16px 16px;
   }
   #mp-widget-scroll::-webkit-scrollbar { display: none; }
 
@@ -385,7 +386,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 
   /* ─ Images section — 10px padding gives gap to white box edges ─ */
   #mp-images {
-    padding: 10px;
+    padding: 64px 10px 10px; /* room for the closed card above the first image */
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -399,6 +400,8 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     background-repeat: no-repeat;
     display: block;
   }
+  .mp-edge { margin: 0 -10px; }
+  .mp-edge > .mp-img-cap { padding-left: 10px; padding-right: 10px; }
   .mp-img-cap {
     font-family: 'ABCDiatype', Arial, sans-serif;
     font-size: 12px;
@@ -412,12 +415,12 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     font-family: 'ABCDiatype', Arial, sans-serif;
     font-size: 15px;
     color: #1a1a1a;
-    padding: 14px 10px 8px;
+    padding: 30px 10px 10px;
   }
   .mp-next-card {
-    width: calc(100% - 20px);
-    margin: 0 10px 20px;
-    aspect-ratio: 16/9;
+    width: 100%;          /* full bleed, flush with the bottom — like desktop */
+    margin: 0;
+    aspect-ratio: 4/3;
     cursor: pointer;
     overflow: hidden;
     position: relative;
@@ -430,14 +433,14 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     background-repeat: no-repeat;
   }
   .mp-next-title {
-    position: absolute; left: 10px; top: 10px; right: 110px; z-index: 2; margin: 0;
+    position: absolute; left: 10px; top: 12px; right: 110px; z-index: 2; margin: 0;
     font-family: 'ABCDiatype', Arial, sans-serif;
-    font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .mp-next-meta {
-    position: absolute; right: 10px; top: 10px; z-index: 2;
+    position: absolute; right: 10px; top: 12px; z-index: 2;
     font-family: 'ABCDiatype', Arial, sans-serif;
-    font-size: 12px; color: #fff;
+    font-size: 13px; color: #fff;
     display: flex; gap: 10px;
   }
 }
@@ -1098,19 +1101,21 @@ function buildMobileProject() {
   mpWidget.appendChild(scroll);
   mp.appendChild(mpWidget);
 
-  let mpOpen = false;
   const btn = mpWidget.querySelector('#mp-toggle');
-  const tog = () => { mpOpen = !mpOpen; mpWidget.classList.toggle('open', mpOpen); btn.classList.toggle('closed', !mpOpen); if (!mpOpen) scroll.scrollTop = 0; };
-  mpWidget.addEventListener('click', () => { if (!mpOpen) tog(); });
-  head.addEventListener('click', e => { if (mpOpen) { e.stopPropagation(); tog(); } });
+  MPW.widget = mpWidget; MPW.scroll = scroll; MPW.btn = btn; MPW.mp = mp;
+  MPW.openness = 1; MPW.pin = null;
+  const tog = () => { MPW.pin = MPW.openness > 0.5 ? 0 : 1; MPW.from = MPW.openness; MPW.t0 = performance.now(); };
+  mpWidget.addEventListener('click', () => { if (MPW.openness <= 0.5) tog(); });
+  head.addEventListener('click', e => { if (MPW.openness > 0.5) { e.stopPropagation(); tog(); } });
   btn.addEventListener('click', e => { e.stopPropagation(); tog(); });
 
   const imgs = h('div', { id: 'mp-images' });
+  MPW.first = imgs;
   let next = null;
   (P.blocks || []).forEach(b => {
     const ims = b.images || [];
     if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(framed(ims[0]), 709, 906));
-    else if (b.type === 'full' || b.type === 'full-slideshow') imgs.appendChild(makeImg(framed(ims[0]), b.type === 'full' ? 1418 : 1398, b.type === 'full' ? 726 : 906));
+    else if (b.type === 'full' || b.type === 'full-slideshow') { const c = makeImg(framed(ims[0]), b.type === 'full' ? 1418 : 1398, b.type === 'full' ? 726 : 906); if (b.edge) c.classList.add('mp-edge'); imgs.appendChild(c); }
     else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(framed(im), 709, 906)));
     else if (b.type === 'text') imgs.appendChild(h('div', { class: 'mp-text' }, paras(b.text)));
     else if (b.type === 'label' && b.text) imgs.appendChild(h('div', { class: 'mp-label', text: b.text }));
@@ -1151,6 +1156,38 @@ function buildMobileProject() {
   }
 }
 
+// Mobile info card — same behaviour as the desktop card: open at the top, closes
+// continuously as you scroll through the first image, a tap pins it open/closed
+// (timed ease, same 520ms curve) until scrolling agrees again.
+const MPW = { openness: 1, pin: null, from: 1, t0: 0 };
+const MP_CLOSED_H = 44;
+function mpScrollOpenness() {
+  const first = MPW.first && MPW.first.firstElementChild;
+  if (!first) return 1;
+  const span = Math.max(1, first.offsetTop + first.offsetHeight);
+  return 1 - Math.min(1, Math.max(0, MPW.mp.scrollTop / span));
+}
+function mpFrame() {
+  if (MPW.widget) {
+    if (MPW.pin === null) MPW.openness = mpScrollOpenness();
+    else {
+      const t = Math.min(1, (performance.now() - MPW.t0) / 520);
+      const k = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      MPW.openness = t >= 1 ? MPW.pin : MPW.from + (MPW.pin - MPW.from) * k;
+      if (MPW.openness === MPW.pin && Math.abs(mpScrollOpenness() - MPW.pin) < 0.01) MPW.pin = null;
+    }
+    const v = MPW.openness, w = MPW.widget;
+    const full = Math.max(MP_CLOSED_H, Math.min(window.innerHeight * 0.62, w.scrollHeight));
+    w.style.maxHeight = (MP_CLOSED_H + v * (full - MP_CLOSED_H)).toFixed(1) + 'px';
+    MPW.scroll.style.opacity = String(v);
+    MPW.scroll.style.pointerEvents = v > 0.05 ? 'auto' : 'none';
+    w.classList.toggle('open', v > 0.5);
+    MPW.btn.classList.toggle('closed', v <= 0.5);
+    if (v < 0.01 && MPW.scroll.scrollTop) MPW.scroll.scrollTop = 0;
+  }
+  requestAnimationFrame(mpFrame);
+}
+
 // ════════════════════════════════════════════════════════
 //  INIT + live preview from the editor
 // ════════════════════════════════════════════════════════
@@ -1158,7 +1195,7 @@ const isMobile = window.matchMedia('(max-width:768px)').matches;
 
 function renderAll() {
   renderCard();
-  if (isMobile) { buildMobileProject(); return; }
+  if (isMobile) { buildMobileProject(); if (!MPW.running) { MPW.running = true; requestAnimationFrame(mpFrame); } return; }
   renderBlocks();
   layout();
   randomiseSlots();
