@@ -1028,7 +1028,7 @@ function galleryImages() {
   const out = [];
   (P && P.blocks || []).forEach(b => {
     if (b.type === 'next' || !b.images) return;
-    b.images.forEach(im => { if (im && im.src) out.push({ src: im.src, caption: im.caption || '', w: im.w || 1600, h: im.h || 1200 }); });
+    b.images.forEach(im => { if (im && im.src) out.push({ src: im.src, caption: im.caption || '', w: im.w || 1600, h: im.h || 1200, bg: im.bg || '' }); });
   });
   return out;
 }

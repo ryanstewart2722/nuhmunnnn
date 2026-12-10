@@ -222,7 +222,7 @@
         'flex-shrink:0;' +
         'width:'  + tw      + 'px;' +
         'height:' + THUMB_H + 'px;' +
-        'background-color:#e0e0e0;' +
+        'background-color:' + (img.bg || 'transparent') + ';' +
         'background-image:url("' + img.src + '");' +
         'background-size:cover;background-position:center;' +
         'outline:1px solid rgba(0,0,0,0.10);' +
@@ -266,6 +266,7 @@
     var mainLoader = new Image();
     mainLoader.onload = function () {
       mainImg.style.backgroundImage = "url('" + img.src + "')";
+      mainImg.style.backgroundColor = img.bg || 'transparent';
       requestAnimationFrame(function () {
         mainImg.style.transition = 'filter 0.25s ease, opacity 0.25s ease';
         mainImg.style.filter  = 'blur(0px)';
