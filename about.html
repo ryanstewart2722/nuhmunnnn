@@ -1637,7 +1637,7 @@ function selectEmoji(d) {
   if (d) d.el.classList.add('selected');
 }
 // Hidden shortcuts (desktop): D duplicates the selected emoji, [ / ] move it
-// one layer back / forward among the emojis.
+// one layer back / forward among the emojis, Shift+[ / ] all the way back / front.
 function duplicateEmoji(d) {
   saveEmojiUndo();
   const c = placeEmoji(d.char, d.x + 24, d.y + 24, { silent: true });
@@ -1647,10 +1647,11 @@ function duplicateEmoji(d) {
 }
 function shiftEmojiLayer(d, dir) {
   const order = [...placedEmojis].sort((a, b) => a.z - b.z);
-  const i = order.indexOf(d), j = i + dir;
-  if (i < 0 || j < 0 || j >= order.length) return;
+  const i = order.indexOf(d);
+  const j = Math.max(0, Math.min(order.length - 1, i + dir)); // dir ±Infinity = all the way
+  if (i < 0 || j === i) return;
   saveEmojiUndo();
-  [order[i], order[j]] = [order[j], order[i]];
+  order.splice(i, 1); order.splice(j, 0, d);
   order.forEach((e, k) => { e.z = 11 + k; updateTransform(e); });
   zCounter = 10 + order.length;
 }
@@ -1835,6 +1836,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'i' || e.key === 'I') { setEyedropper(!eyedropper); return; }
   if (e.key === 'Escape' && eyedropper) { setEyedropper(false); return; }
   if (selectedEmoji && (e.key === '[' || e.key === ']')) { e.preventDefault(); shiftEmojiLayer(selectedEmoji, e.key === ']' ? 1 : -1); return; }
+  // Shift + [ / ] (types { / }): all the way to the back / front
+  if (selectedEmoji && (e.key === '{' || e.key === '}')) { e.preventDefault(); shiftEmojiLayer(selectedEmoji, e.key === '}' ? Infinity : -Infinity); return; }
   if (selectedEmoji && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); duplicateEmoji(selectedEmoji); return; }
   if (e.key === '[') brushRadius = Math.max(1, brushRadius - 1);
   if (e.key === ']') brushRadius = Math.min(100, brushRadius + 1);
