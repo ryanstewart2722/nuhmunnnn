@@ -435,19 +435,26 @@ const FAST_PXMS = 2.4;
 let cursorSpeed = 0;          // px per ms, smoothed
 let lastMoveT = 0, lastMoveX = 0, lastMoveY = 0;
 
+// Speed is averaged over the last ~100ms of real movement, timed by when each
+// move actually happened (e.timeStamp). Measuring between two events made
+// "sometimes no flash even when slow": if the page was briefly busy (loading
+// the next image), held-back events arrive back-to-back and two of them a
+// fraction of a ms apart read as a lightning flick.
+const SPEED_WINDOW_MS = 100;
+const speedSamples = []; // [time, x, y]
 function trackCursorSpeed(e) {
-  const now = performance.now();
-  if (lastMoveT) {
-    const dt = now - lastMoveT;
-    if (dt > 0) {
-      const dx = e.clientX - lastMoveX, dy = e.clientY - lastMoveY;
-      const inst = Math.sqrt(dx*dx + dy*dy) / dt;
-      // Snap up instantly so a flick registers on its very next sample, but
-      // ease back down so one slow frame mid-sweep doesn't re-arm the flash
-      cursorSpeed = inst > cursorSpeed ? inst : cursorSpeed * 0.6 + inst * 0.4;
-    }
+  const t = e.timeStamp || performance.now();
+  speedSamples.push([t, e.clientX, e.clientY]);
+  while (speedSamples.length && t - speedSamples[0][0] > SPEED_WINDOW_MS) speedSamples.shift();
+  let dist = 0;
+  for (let i = 1; i < speedSamples.length; i++) {
+    const a = speedSamples[i - 1], b = speedSamples[i];
+    dist += Math.hypot(b[1] - a[1], b[2] - a[2]);
   }
-  lastMoveT = now; lastMoveX = e.clientX; lastMoveY = e.clientY;
+  // never divide by less than a frame, so a lone burst can't spike it
+  const span = Math.max(t - speedSamples[0][0], 16);
+  cursorSpeed = dist / span;
+  lastMoveT = performance.now(); lastMoveX = e.clientX; lastMoveY = e.clientY;
 }
 
 // 1 when moseying, 0 when flicking
