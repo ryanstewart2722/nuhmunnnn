@@ -68,6 +68,10 @@ h2 .grow { flex: 1; height: 1px; background: var(--line); }
 .proj { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 8px; cursor: pointer; user-select: none; }
 .proj:hover { background: var(--soft); }
 .proj.on { background: #ececec; }
+.proj.hidden-proj .name, .proj.hidden-proj .thumb { opacity: .4; }
+.proj.hidden-proj .slug { color: #b4532a; }
+.hide-toggle { margin-bottom: 10px; }
+.hide-toggle.on { color: #b4532a; }
 .proj .thumb { width: 34px; height: 34px; border-radius: 5px; background: #e5e5e5 center/cover; flex-shrink: 0; }
 .proj .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .proj .slug { color: var(--muted); font-size: 11px; }
@@ -722,9 +726,9 @@ function renderProjects(main) {
   site.projectOrder.forEach(slug => {
     const p = site.projects[slug];
     const th = projectThumb(p);
-    list.appendChild(el('div', { class: 'proj' + (slug === ui.slug ? ' on' : ''), onclick: () => { ui.slug = slug; location.hash = 'projects/' + slug; render(); } },
+    list.appendChild(el('div', { class: 'proj' + (slug === ui.slug ? ' on' : '') + (p.hidden ? ' hidden-proj' : ''), onclick: () => { ui.slug = slug; location.hash = 'projects/' + slug; render(); } },
       el('div', { class: 'thumb', style: th ? { backgroundImage: 'url("' + th + '")' } : null }),
-      el('div', { style: 'min-width:0' }, el('div', { class: 'name' }, p.title || 'Untitled'), el('div', { class: 'slug' }, '/p/' + slug))));
+      el('div', { style: 'min-width:0' }, el('div', { class: 'name' }, p.title || 'Untitled'), el('div', { class: 'slug' }, p.hidden ? 'Hidden' : '/p/' + slug))));
   });
   sortable(list, { item: '.proj', axis: 'y', onEnd: (a, b) => { moveItem(site.projectOrder, a, b); changed(); render(); } });
   side.appendChild(list);
@@ -735,6 +739,11 @@ function renderProjects(main) {
   main.appendChild(ed);
   if (!ui.slug) { ed.appendChild(el('div', { class: 'empty-state' }, 'No projects yet.', el('br'), 'Click “New project” to start one.')); return; }
   const p = site.projects[ui.slug];
+
+  // Hide from the site (kept in the editor, not deleted)
+  ed.appendChild(el('label', { class: 'check hide-toggle' + (p.hidden ? ' on' : '') },
+    el('input', { type: 'checkbox', checked: !!p.hidden, onchange: e => { setProjectHidden(ui.slug, e.target.checked); } }),
+    p.hidden ? 'Hidden from the site — only you can see it here. Untick to show it again.' : 'Hide from the site (keeps it here, doesn’t delete it)'));
 
   // Details
   ed.appendChild(el('input', { class: 'title-input', value: p.title || '', placeholder: 'Project title', oninput: e => {
@@ -926,6 +935,29 @@ function renameSlug(from, to, quiet) {
   }
   changed();
 }
+// ── Hide / show a project ──
+// Hidden projects stay in the editor but are left out of the live site. Their
+// Project view spot is set aside (so it leaves the board too) and comes back on unhide.
+function setProjectHidden(slug, hide) {
+  const p = site.projects[slug]; if (!p) return;
+  const feat = site.featured = site.featured || [];
+  if (hide) {
+    p.hidden = true;
+    const mine = feat.filter(f => f.project === slug);
+    if (mine.length) { p.pvStash = mine; site.featured = feat.filter(f => f.project !== slug); pvCompact(site.featured); }
+  } else {
+    delete p.hidden;
+    (p.pvStash || []).forEach(f => {
+      if (pvClash(site.featured, null, f.row, f.col, f.w)) Object.assign(f, pvFreeSpot(site.featured, f.w));
+      site.featured.push(f);
+    });
+    if (!(p.pvStash || []).length && !site.featured.some(f => f.project === slug)) addProjectToView(slug);
+    delete p.pvStash;
+  }
+  changed(); render();
+  toast(hide ? 'Hidden from the site — Publish to apply' : 'Showing on the site again — Publish to apply');
+}
+
 // ── Projects ⇄ Project view stay in step ──
 // Every Project view image opens a project page, and every project page has a
 // spot in Project view.
@@ -958,6 +990,7 @@ function syncProjectsAndView() {
     f.project = blankProject(f.name, f.client, f.year); made++;
   });
   site.projectOrder.forEach(slug => {
+    if (site.projects[slug].hidden) return;
     if (!feat.some(f => f.project === slug)) { addProjectToView(slug); added++; }
   });
   return { made, added };

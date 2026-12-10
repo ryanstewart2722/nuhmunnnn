@@ -89,6 +89,23 @@ window.SUPABASE = {
   };
   window.cmsNormalize(window.SITE);
 
+  // Hidden projects: left out of the live site (the editor's draft preview still shows them)
+  if (!isDraft) (function (site) {
+    var projects = site.projects || {};
+    var hidden = Object.keys(projects).filter(function (k) { return projects[k] && projects[k].hidden; });
+    if (!hidden.length) return;
+    var gone = function (slug) { return hidden.indexOf(slug) >= 0; };
+    hidden.forEach(function (k) { delete projects[k]; });
+    if (site.projectOrder) site.projectOrder = site.projectOrder.filter(function (k) { return !gone(k); });
+    if (site.featured) site.featured = site.featured.filter(function (f) { return !gone(f.project); });
+    (site.products || []).forEach(function (p) { if (gone(p.project)) p.project = ''; });
+    Object.keys(projects).forEach(function (k) {
+      var q = projects[k];
+      if (q.alsoLike && gone(q.alsoLike.project)) q.alsoLike.project = '';
+      q.blocks = (q.blocks || []).filter(function (b) { return !(b.type === 'next' && gone(b.project)); });
+    });
+  })(window.SITE);
+
   // Keep drafts in preview: internal links carry ?draft=1 along
   if (isDraft) {
     document.addEventListener('click', function (e) {
