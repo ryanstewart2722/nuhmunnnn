@@ -536,10 +536,10 @@ clip.addEventListener('click', () => {
 });
 
 // ── Phones / touch screens: play through every image on its own ──
-// Each image holds for 2s, then the same ink flash carries on to the next one, in
+// Each image holds for 1s, then the same ink flash carries on to the next one, in
 // order, looping. The "Click to Enter →" pill sits in the bottom-left corner.
 const AUTO_PLAY = window.matchMedia('(hover: none), (max-width: 768px)').matches;
-const AUTO_HOLD_MS = 2000;
+const AUTO_HOLD_MS = 1000;
 if (AUTO_PLAY) {
   document.body.classList.add('auto-play');
   let at = DEFAULT_ZONE;
