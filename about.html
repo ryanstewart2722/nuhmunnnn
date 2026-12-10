@@ -316,6 +316,27 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 }
 #drag-ghost.over-stage { font-size: 64px; }
 
+#capture-sheet {
+  position: fixed; inset: 0; z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.35);
+  font-size: 12px; color: #1a1a1a;
+}
+#capture-sheet .cs-card {
+  width: min(86vw, 420px); padding: 14px; border-radius: 20px;
+  background: rgba(255,255,255,0.82);
+  backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+  display: flex; flex-direction: column; gap: 12px;
+}
+#capture-sheet img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 10px; -webkit-touch-callout: default; }
+#capture-sheet .cs-row { display: flex; gap: 8px; justify-content: flex-end; }
+#capture-sheet .cs-btn {
+  height: 28px; padding: 0 14px; border-radius: 100px; font-size: 12px; color: #1a1a1a;
+  background: rgba(236,236,236,0.6); border: 1px solid #d1d1d1;
+}
+#capture-sheet .cs-main { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+#capture-sheet .cs-hint { text-align: center; color: rgba(0,0,0,0.45); }
+#about-head { display: none; }
 @media (max-width: 760px) {
   /* Same glass card as the case-study pages on phones: white glass, 10px in from the
      white area, same type sizes; reaches down to 10px above the toolbar */
@@ -327,7 +348,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
     border: 0.5px solid rgba(255,255,255,0.7);
     box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06);
   }
-  #about-scroll { padding: 12px 16px 16px; }
+  /* The About title is pinned to the top of the card (outside the scrolling part),
+     so it can always be tapped to fold the card, however far you've scrolled */
+  #about-head { display: block; flex: 0 0 auto; padding: 12px 16px 0; }
+  #sec-about > .sec-head { display: none; }
+  #about-scroll { padding: 0 16px 16px; }
+  body.about-min #about-head .sec-tog { transform: rotate(45deg); }
+  #about-card.card-min #about-head { padding-bottom: 2px; }
   .sec-head { padding: 4px 0 6px; }
   .sec-tog { display: inline-block; font-size: 0; transition: transform 0.3s ease; }
   .sec-tog::after { content: '\00d7'; font-size: 12px; } /* same × / + as the case-study card */
@@ -507,7 +534,7 @@ const card       = document.getElementById('about-card');
     rest += '<section class="sec' + (open ? ' open' : '') + '"><button class="sec-head" onclick="toggleSec(this)"><span>' + e(sec.title) + '</span><span class="sec-tog">' + (open ? '(-)' : '(+)') + '</span></button>' +
       '<div class="sec-body"><div class="sec-inner"><div class="sec-pad rows">' + rows + '</div></div></div></section>';
   });
-  card.innerHTML = '<div id="about-scroll">' + html + '<div class="rest"><div class="rest-inner">' + rest + '</div></div></div><div id="about-fade"></div>';
+  card.innerHTML = '<div id="about-head"><button class="sec-head" onclick="toggleSec(document.querySelector(\'#sec-about > .sec-head\'))"><span>About</span><span class="sec-tog">(-)</span></button></div><div id="about-scroll">' + html + '<div class="rest"><div class="rest-inner">' + rest + '</div></div></div><div id="about-fade"></div>';
   if (phone && !aboutOpen) { card.classList.add('card-min'); document.body.classList.add('about-min'); }
   const sc = document.getElementById('about-scroll');
   const more = () => card.classList.toggle('more', sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4);
@@ -1838,10 +1865,40 @@ function loadShotLib() {
   return shotLib;
 }
 function saveCanvas(out) {
+  if (PHONE || /iP(hone|ad|od)|Android/.test(navigator.userAgent)) { showCaptureSheet(out); return; }
   const a = document.createElement('a');
   a.download = 'naman-nanda.png';
   a.href = out.toDataURL('image/png');
   a.click();
+}
+// Phones can't take a plain download link, so the picture opens in a small sheet:
+// "Save Image" opens the phone's share sheet (Save Image / Photos / AirDrop…),
+// and the picture itself can be pressed-and-held to save as well.
+function showCaptureSheet(out) {
+  out.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const file = new File([blob], 'naman-nanda.png', { type: 'image/png' });
+    const sheet = document.createElement('div');
+    sheet.id = 'capture-sheet';
+    sheet.innerHTML = '<div class="cs-card"><img alt="Your capture"><div class="cs-row">' +
+      '<button class="cs-btn" data-act="close">Close</button>' +
+      '<button class="cs-btn cs-main" data-act="save">Save Image</button></div>' +
+      '<div class="cs-hint">or press and hold the picture</div></div>';
+    sheet.querySelector('img').src = url;
+    const close = () => { sheet.remove(); URL.revokeObjectURL(url); };
+    sheet.addEventListener('click', async e => {
+      const act = e.target.dataset && e.target.dataset.act;
+      if (e.target === sheet || act === 'close') return close();
+      if (act !== 'save') return;
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+      } catch (err) { if (err && err.name === 'AbortError') return; }
+      const a = document.createElement('a'); // fallback: download, or open the picture
+      a.href = url; a.download = 'naman-nanda.png'; a.target = '_blank'; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+    document.body.appendChild(sheet);
+  }, 'image/png');
 }
 async function capture() {
   const btn = document.getElementById('capture-btn');
