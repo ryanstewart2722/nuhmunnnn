@@ -184,6 +184,7 @@ window.SUPABASE = {
       return hslToRgb(h, s, l);
     }
 
+    window.cmsRgbToHsl = rgbToHsl; window.cmsHslToRgb = hslToRgb;
     return sampleInk;
   })();
   window.cmsInkHex = function (img) {
