@@ -226,20 +226,29 @@ const FS = `
 
     // Flash mode swaps the images fast in the middle (hidden under the ink);
     // dissolve mode spreads the crossfade across the whole transition instead.
-    float imgMix = mix(smoothstep(0.0, 1.0, p), smoothstep(0.38, 0.62, p), uFlash);
+    // The swap is spread over the middle half so the ink pattern morphs from one
+    // picture to the next over several frames (a light→dark photo would otherwise
+    // flip most of the screen at once).
+    float imgMix = mix(smoothstep(0.0, 1.0, p), smoothstep(0.25, 0.75, p), uFlash);
     vec3 baseColor = mix(colA.rgb, colB.rgb, imgMix);
-    float lum = mix(lumA, lumB, imgMix);
 
-    // Threshold rises 0.5→1.0 (dark pixels flood first) then back down on new image
-    float thresh = 0.5 + half01 * 0.5;
-    float n = (hash(vUv * 600.0 + vec2(p * 137.0)) - 0.5) * 0.03;
-    float binary = step(thresh, lum + n);
+    // Threshold rises 0.5→0.85 (dark pixels flood first) then back down on the new
+    // image. Stopping short of 1.0 keeps some picture in the ink at the peak, so the
+    // flash never has to dip out mid-way to avoid a flat frame.
+    float thresh = 0.5 + half01 * 0.35;
+    // Grain on the cutoff: a big flat area (a plain backdrop) speckles into ink over a
+    // few frames instead of flipping all at once in one frame.
+    float n = (hash(vUv * 600.0 + vec2(p * 137.0)) - 0.5) * 0.12;
+    float binary = mix(step(thresh, lumA + n), step(thresh, lumB + n), imgMix);
     // Ink-on-paper: dark areas print in the incoming image's ink, light stays paper
     vec3 threshed = mix(uInk, uPaper, binary);
 
-    // Flash — ramps in, holds through middle, ramps out. uFlash scales it to
-    // zero on fast cursor sweeps, leaving just the dissolve.
-    float strength = smoothstep(0.0, 0.12, half01) * (1.0 - smoothstep(0.65, 0.9, half01)) * uFlash;
+    // Flash — one smooth swell: builds gradually to full at the middle (where the
+    // images swap, hidden under the ink) and eases back out. Gradual on purpose:
+    // with any ink/second colour (e.g. two dark colours on a light photo) no single
+    // frame can jump in brightness, so it's smooth whatever colours/images are set.
+    // uFlash scales it to zero on fast cursor sweeps, leaving just the dissolve.
+    float strength = smoothstep(0.0, 0.8, half01) * uFlash;
     vec3 result = mix(baseColor, threshed, strength);
     gl_FragColor = vec4(clamp(result, 0.0, 1.0), 1.0);
   }
