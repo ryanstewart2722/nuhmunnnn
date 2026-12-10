@@ -1202,10 +1202,25 @@ function renderHome(main) {
   ed.appendChild(el('p', { class: 'hint' }, 'The homepage splits into 15 zones in this exact layout — moving the mouse over a zone flashes to its image. The one marked “Shows first” loads first. Drag to swap places. The ink color for the flash is picked from each image automatically, or you can choose one.'));
   const grid = el('div', { class: 'pgrid', style: 'grid-template-columns:repeat(5,1fr)' });
   site.home.forEach((s, i) => {
+    // Auto = both flash colours come from the image: the ink picked by the same
+    // sampler the homepage uses, and the second colour back to white (the default).
+    // The swatches always show what the homepage will actually use.
     const color = el('input', { type: 'color', value: s.hex || '#888888', oninput: e => { s.hex = e.target.value; auto.checked = false; changed(); } });
     // Second flash color: the light areas of the ink flash (white by default)
-    const color2 = el('input', { type: 'color', value: s.hex2 || '#ffffff', title: 'Second flash color (light areas) — white by default', oninput: e => { if (e.target.value.toLowerCase() === '#ffffff') delete s.hex2; else s.hex2 = e.target.value; changed(); } });
-    const auto = el('input', { type: 'checkbox', checked: !s.hex, onchange: e => { if (e.target.checked) delete s.hex; else s.hex = color.value; changed(); } });
+    const color2 = el('input', { type: 'color', value: s.hex2 || '#ffffff', title: 'Second flash color (light areas) — white by default', oninput: e => { if (e.target.value.toLowerCase() === '#ffffff') delete s.hex2; else s.hex2 = e.target.value; if (!s.hex) s.hex = color.value; auto.checked = false; changed(); } });
+    const showAutoInk = () => {
+      if (!s.img) return;
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => { try { if (!s.hex) color.value = cmsInkHex(im); } catch (e) {} };
+      im.src = s.img;
+    };
+    const auto = el('input', { type: 'checkbox', checked: !s.hex && !s.hex2, onchange: e => {
+      if (e.target.checked) { delete s.hex; delete s.hex2; color2.value = '#ffffff'; showAutoInk(); }
+      else { s.hex = color.value; }
+      changed();
+    } });
+    if (!s.hex) showAutoInk(); // ink not chosen by hand: show the one the homepage picks
     grid.appendChild(el('div', { class: 'pcard' },
       i === 7 ? el('span', { class: 'badge' }, 'Shows first') : null,
       tile({ src: s.img }, { ratio: '16/10', noCaption: true, onSet: r => { s.img = r.src; changed(); render(); } }),

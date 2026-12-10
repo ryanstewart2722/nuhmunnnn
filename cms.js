@@ -110,6 +110,86 @@ window.SUPABASE = {
     });
     return site;
   };
+
+  // ── Homepage flash: dominant "ink" colour of an image (used by the homepage and
+  //    the editor's Auto swatch, so both always agree). Returns [r,g,b] 0–1.
+  window.cmsSampleInk = (function () {
+    // ── Dominant "ink" color sampling ─────────────────────────────
+    // Downscale the image, bin the colorful pixels by hue (weighted by how
+    // saturated they are), take the winning bin's average, then normalize it
+    // to a print-friendly ink: boosted saturation, mid-dark lightness.
+    function hslToRgb(h, s, l) {
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r, g, b;
+      if      (h <  60) { r = c; g = x; b = 0; }
+      else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; }
+      else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; }
+      else              { r = c; g = 0; b = x; }
+      return [r + m, g + m, b + m];
+    }
+
+    function rgbToHsl(r, g, b) {
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const l = (mx + mn) / 2;
+      if (mx === mn) return [0, 0, l];
+      const d = mx - mn;
+      const s = d / (1 - Math.abs(2 * l - 1));
+      let h;
+      if      (mx === r) h = ((g - b) / d) % 6;
+      else if (mx === g) h = (b - r) / d + 2;
+      else               h = (r - g) / d + 4;
+      return [(h * 60 + 360) % 360, s, l];
+    }
+
+    function sampleInk(img) {
+      const SZ = 32;
+      const c = document.createElement('canvas');
+      c.width = SZ; c.height = SZ;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, SZ, SZ);
+      const data = ctx.getImageData(0, 0, SZ, SZ).data;
+
+      const bins = [];
+      for (let i = 0; i < 12; i++) bins.push({ w: 0, r: 0, g: 0, b: 0 });
+      const avg = { r: 0, g: 0, b: 0, n: 0 };
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+        avg.r += r; avg.g += g; avg.b += b; avg.n++;
+        const [h, s, l] = rgbToHsl(r, g, b);
+        if (l > 0.92 || l < 0.08 || s < 0.15) continue; // skip whites/blacks/greys
+        const bin = bins[Math.floor(h / 30) % 12];
+        bin.w += s; bin.r += r * s; bin.g += g * s; bin.b += b * s;
+      }
+
+      let best = bins[0];
+      bins.forEach(bn => { if (bn.w > best.w) best = bn; });
+
+      let r, g, b;
+      if (best.w > 0.5) {
+        r = best.r / best.w; g = best.g / best.w; b = best.b / best.w;
+      } else {
+        // Image is essentially neutral (e.g. steel/black products) — use its
+        // average tone, darkened, so the flash prints in a deep neutral ink.
+        r = avg.r / avg.n; g = avg.g / avg.n; b = avg.b / avg.n;
+      }
+
+      let [h, s, l] = rgbToHsl(r, g, b);
+      if (s > 0.05) s = Math.min(Math.max(s * 1.4, 0.35), 0.9); // boost colorful inks
+      l = Math.min(Math.max(l, 0.32), 0.52);                    // keep ink mid-dark
+      return hslToRgb(h, s, l);
+    }
+
+    return sampleInk;
+  })();
+  window.cmsInkHex = function (img) {
+    var c = window.cmsSampleInk(img);
+    return '#' + c.map(function (v) { var h = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16); return h.length < 2 ? '0' + h : h; }).join('');
+  };
   window.cmsNormalize(window.SITE);
 
   // Hidden projects: left out of the live site (the editor's draft preview still shows them)
