@@ -1488,7 +1488,7 @@ function init() {
 }
 window.addEventListener('resize', () => { init(); positionSlider(false); });
 init();
-setPvMode(true);
+setPvMode(!/[?&]view=product\b/.test(location.search)); // ?view=product: the editor's Product view preview
 sliderReady = true;
 preloadAlphaMasks();
 

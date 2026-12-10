@@ -250,7 +250,8 @@ select.box { appearance: none; -webkit-appearance: none; background: #fff url("d
   <div class="brand">Naman Nanda <span class="muted">Editor</span></div>
   <div id="tabs">
     <button data-tab="projects">Projects</button>
-    <button data-tab="work">Work</button>
+    <button data-tab="pv">Project view</button>
+    <button data-tab="work">Product view</button>
     <button data-tab="home">Home</button>
     <button data-tab="about">About</button>
   </div>
@@ -701,7 +702,7 @@ function render() {
   const keep = $('#editor') ? $('#editor').scrollTop : 0;
   main.innerHTML = '';
   frame = null;
-  ({ projects: renderProjects, work: renderWork, home: renderHome, about: renderAbout })[ui.tab](main);
+  ({ projects: renderProjects, pv: renderProjectView, work: renderWork, home: renderHome, about: renderAbout })[ui.tab](main);
   if ($('#editor') && render._sameView === ui.tab + ui.slug) $('#editor').scrollTop = keep;
   render._sameView = ui.tab + ui.slug;
   fitFrame();
@@ -997,7 +998,7 @@ async function deleteProject() {
 function renderWork(main) {
   const ed = el('section', { id: 'editor', class: 'col wide' });
   main.appendChild(ed);
-  ed.appendChild(el('h2', null, 'Product grid', el('span', { class: 'grow' }), el('span', null, site.products.length + ' products')));
+  ed.appendChild(el('h2', null, 'Product view', el('span', { class: 'grow' }), el('span', null, site.products.length + ' products')));
   ed.appendChild(el('p', { class: 'hint' }, 'This is the grid on the Work page, in the same order. Drag a product to move it. Use the dropdown to choose which project page it opens — or mark it Confidential.'));
   const grid = el('div', { class: 'pgrid', style: 'grid-template-columns:repeat(6,minmax(0,1fr))' });
   site.products.forEach((p, i) => {
@@ -1020,11 +1021,17 @@ function renderWork(main) {
   grid.appendChild(add);
   sortable(grid, { item: '.pcard', onEnd: (a, b) => { moveItem(site.products, a, b); changed(); render(); } });
   ed.appendChild(grid);
+  main.appendChild(previewPane('/products.html?draft=1&view=product', 'Preview — Product view draft'));
+}
 
+// ── Project view tab ────────────────────────────────────────────────
+function renderProjectView(main) {
+  const ed = el('section', { id: 'editor', class: 'col wide' });
+  main.appendChild(ed);
   ed.appendChild(el('h2', null, 'Project view', el('span', { class: 'grow' }), el('span', null, (site.featured || []).length + ' images')));
-  ed.appendChild(el('p', { class: 'hint' }, 'The other view on the Work page, laid out on 12 columns. Drag an image to move it — it snaps to the columns. Click one to change its width, shape and alignment. Drop on the empty bottom row to start a new row.'));
+  ed.appendChild(el('p', { class: 'hint' }, 'The Project view on the Work page, laid out on 12 columns. Drag an image to move it — it snaps to the columns. Click one to change its width, shape and alignment. Drop on the empty bottom row to start a new row. Every image here has its own project page.'));
   ed.appendChild(layoutBoard());
-  main.appendChild(previewPane('/products.html?draft=1', 'Preview — Work page draft'));
+  main.appendChild(previewPane('/products.html?draft=1', 'Preview — Project view draft'));
 }
 
 
@@ -1226,7 +1233,7 @@ function renderAbout(main) {
     changed();
     if (r.made || r.added) setTimeout(() => toast((r.made ? r.made + ' blank project page' + (r.made > 1 ? 's' : '') + ' made' : '') + (r.made && r.added ? ', ' : '') + (r.added ? r.added + ' project' + (r.added > 1 ? 's' : '') + ' added to Project view' : '') + ' — Publish when ready'), 600);
   }
-  if (['projects', 'work', 'home', 'about'].includes(tab)) ui.tab = tab;
+  if (['projects', 'pv', 'work', 'home', 'about'].includes(tab)) ui.tab = tab;
   ui.slug = slug && site.projects[decodeURIComponent(slug)] ? decodeURIComponent(slug) : site.projectOrder[0];
   render();
   updateState();
