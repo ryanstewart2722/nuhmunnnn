@@ -495,6 +495,7 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
 .blk-single-slideshow .col { width: calc(var(--u) * 699.2); margin: 0 auto; }
 .blk-full, .blk-full-slideshow, .blk-video.v-full { margin-left: calc(var(--u) * 10); margin-right: calc(var(--u) * 10); }
 .blk.edge { margin-left: 0; margin-right: 0; }
+.blk.edge > p.cap { margin-left: calc(var(--u) * 10); margin-right: calc(var(--u) * 10); } /* captions keep the page margin */
 .blk-two .row { display: flex; gap: calc(var(--u) * 10); margin: 0 calc(var(--u) * 10); }
 .blk-two .row > div { flex: 1 1 0; display: flex; flex-direction: column; gap: 5px; }
 .blk-two .row p.cap { margin-top: 0; }
@@ -616,7 +617,7 @@ const framed = im => im && { src: im.src, caption: im.caption };
 function slot(im, fw, fh, extra) {
   const el = h('div', { class: 'img-slot loaded' + (extra ? ' ' + extra : '') });
   el.style.aspectRatio = ratio(im, fw, fh);
-  if (im && im.src) el.style.backgroundImage = bgUrl(im.src);
+  if (im && im.src) { el.style.backgroundImage = bgUrl(im.src); el.style.backgroundColor = 'transparent'; } // no grey behind transparent PNGs
   el.style.backgroundSize = 'cover';
   el.style.backgroundPosition = 'center';
   if (!im || !im.src) { el.classList.add('slot-empty'); if (window.CMS_DRAFT) el.textContent = 'Add an image'; }
@@ -995,7 +996,7 @@ function buildMobileProject() {
   const makeImg = (im, fw, fh) => {
     const img = h('div', { class: 'mp-img' });
     img.style.aspectRatio = ratio(im, fw, fh);
-    if (im && im.src) img.style.backgroundImage = bgUrl(im.src);
+    if (im && im.src) { img.style.backgroundImage = bgUrl(im.src); img.style.backgroundColor = 'transparent'; }
     return h('div', null, [img, im && im.caption ? h('p', { class: 'mp-img-cap', text: im.caption }) : null]);
   };
 
