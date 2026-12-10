@@ -423,6 +423,8 @@ body, body * { cursor: none !important; }
 
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
+<script src="content/site.js"></script>
+<script src="cms.js"></script>
 </head>
 <body>
 <div id="bl"></div>
@@ -463,95 +465,33 @@ body, body * { cursor: none !important; }
 <span id="gc-measure" style="position:fixed;visibility:hidden;white-space:nowrap;font-family:'ABCDiatype',Arial,sans-serif;font-size:12px;"></span>
 
 <script>
-const COLS=6, ROWS=8, GAP=30, VGAP=8, IMG_RATIO=2980/2160, META_H=20, CAT_TOP_PAD=22, CAT_BOT_PAD=60;
+const COLS=6, GAP=30, VGAP=8, IMG_RATIO=2980/2160, META_H=20, CAT_TOP_PAD=22, CAT_BOT_PAD=60;
 
-// Full object list — 47 real products (31 standard + 16 confidential) from
-// images/Objects/. Confidential items are interspersed; no two cards with the
-// same visible client label sit directly adjacent. Grid is ROWS×COLS with the
-// final slot left empty (47 items in 48 cells).
-// Confidential naming: "Confidential_Object.png" shows the object name with
-// client "Confidential"; "Client_Confidential.png" shows name "Confidential"
-// with the client visible. Years are random 2020–2025 placeholders.
-// hoverImg (optional): second image shown while hovering the zoomed-in card.
-const OBJ = './images/Objects/';
-const projects = [
-  // Row 0
-  {name:'Pax Grinder',                 year:'2023', client:'Pax',            img:OBJ+'Pax_Grinder.png',                                    hasPage:true,  confidential:false, href:'pax-project.html', hoverImg:OBJ+'Hover/Pax_Grinder_Hover.png'},
-  {name:'Whisk',                       year:'2021', client:'Made In',        img:OBJ+'Made In_Whisk.png',                                  hasPage:false, confidential:false, href:null},
-  {name:'Travel Bag',                  year:'2024', client:'Confidential',   img:OBJ+'Confidential/Confidential_Travel Bag.png',           hasPage:false, confidential:true,  href:null},
-  {name:'Showerhead',                  year:'2022', client:'Canopy',         img:OBJ+'Canopy_Showerhead.png',                              hasPage:false, confidential:false, href:null},
-  {name:'Stash Box',                   year:'2023', client:'Pax',            img:OBJ+'Pax_Stash Box.png',                                  hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Confidential',                year:'2020', client:'Amazon',         img:OBJ+'Confidential/Amazon_Confidential.png',               hasPage:false, confidential:true,  href:null},
-  // Row 1
-  {name:'Gateway',                     year:'2024', client:'Firefly',        img:OBJ+'Firefly_Gateway.png',                                hasPage:false, confidential:false, href:null},
-  {name:'Stash Tube',                  year:'2022', client:'Pax',            img:OBJ+'Pax_Stash Tube.png',                                 hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Tongs',                       year:'2021', client:'Made In',        img:OBJ+'Made In_Tongs.png',                                  hasPage:false, confidential:false, href:null},
-  {name:'Roman Blinds System',         year:'2025', client:'Confidential',   img:OBJ+'Confidential/Confidential_Roman Blinds System.png',  hasPage:false, confidential:true,  href:null},
-  {name:'Electric Flosser',            year:'2024', client:'Flaus',          img:OBJ+'Flaus_Electric Flosser.png',                         hasPage:true,  confidential:false, href:'flaus-project.html'},
-  {name:'Ladle',                       year:'2020', client:'Made In',        img:OBJ+'Made In_Ladle.png',                                  hasPage:false, confidential:false, href:null},
-  // Row 2
-  {name:'Feminine Wipes',              year:'2021', client:'Confidential',   img:OBJ+'Confidential/Confidential_Feminine Wipes.png',       hasPage:false, confidential:true,  href:null},
-  {name:'Aroma Bottle',                year:'2023', client:'Canopy',         img:OBJ+'Canopy_Aroma Bottle.png',                            hasPage:false, confidential:false, href:null},
-  {name:'Puck Press',                  year:'2025', client:'Pax',            img:OBJ+'Pax_Puck Press.png',                                 hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Confidential',                year:'2022', client:'Curology',       img:OBJ+'Confidential/Curology_Confidential.png',             hasPage:false, confidential:true,  href:null},
-  {name:'Spoonula',                    year:'2024', client:'Made In',        img:OBJ+'Made In_Spoonula.png',                               hasPage:false, confidential:false, href:null},
-  {name:'Large Stash Jar',             year:'2020', client:'Pax',            img:OBJ+'Pax_Large Stash Jar.png',                            hasPage:true,  confidential:false, href:'pax-project.html'},
-  // Row 3
-  {name:'Toilet Paper Foam Dispenser', year:'2025', client:'Saintly',        img:OBJ+'Saintly_Toilet Paper Foam Dispenser.png',            hasPage:false, confidential:false, href:null, hoverImg:OBJ+'Hover/Saintly_Toilet Paper Foam Dispenser_Hover.png'},
-  {name:'Stash Bag',                   year:'2021', client:'Pax',            img:OBJ+'Pax_Stash Bag.png',                                  hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Modular Cat Furniture',       year:'2023', client:'Confidential',   img:OBJ+'Confidential/Confidential_Modular Cat Furniture.png',hasPage:false, confidential:true,  href:null},
-  {name:'Fish Turner',                 year:'2020', client:'Made In',        img:OBJ+'Made In_Fish Turner.png',                            hasPage:false, confidential:false, href:null},
-  {name:'Beacon',                      year:'2022', client:'Firefly',        img:OBJ+'Firefly_Beacon.png',                                 hasPage:false, confidential:false, href:null},
-  {name:'Cocktail Spritzer',           year:'2024', client:'Confidential',   img:OBJ+'Confidential/Confidential_Cocktail Spritzer.png',    hasPage:false, confidential:true,  href:null},
-  // Row 4
-  {name:'USB Necklace Packaging',      year:'2025', client:'Fred Again',     img:OBJ+'Fred Again_USB Necklace Packaging.png',              hasPage:false, confidential:false, href:null, hoverImg:OBJ+'Hover/Fred Again_USB Necklace Packaging_Hover.png'},
-  {name:'Confidential',                year:'2021', client:'Yuga Labs',      img:OBJ+'Confidential/Yuga Labs_Confidential.png',            hasPage:false, confidential:true,  href:null},
-  {name:'Small Stash Jar',             year:'2023', client:'Pax',            img:OBJ+'Pax_Small Stash Jar.png',                            hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Faucet Filter',               year:'2020', client:'Canopy',         img:OBJ+'Canopy_Faucet Filter.png',                           hasPage:false, confidential:false, href:null},
-  {name:'Confidential',                year:'2022', client:'Outdoor Voices', img:OBJ+'Confidential/Outdoor Voices_Confidential.png',       hasPage:false, confidential:true,  href:null},
-  {name:'Spider Skimmer',              year:'2025', client:'Made In',        img:OBJ+'Made In_Spider Skimmer.png',                         hasPage:false, confidential:false, href:null},
-  // Row 5
-  {name:'Stash Case',                  year:'2024', client:'Pax',            img:OBJ+'Pax_Stash Case.png',                                 hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Feminine Deodorant',          year:'2020', client:'Confidential',   img:OBJ+'Confidential/Confidential_Feminine Deodorant.png',   hasPage:false, confidential:true,  href:null},
-  {name:'Flatpacked Metal Bin',        year:'2021', client:'Ridwell',        img:OBJ+'Ridwell_Flatpacked Metal Bin.png',                   hasPage:false, confidential:false, href:null},
-  {name:'Tongs',                       year:'2022', client:'Pax',            img:OBJ+'Pax_Tongs.png',                                      hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Refillable Skincare Vessels', year:'2023', client:'Confidential',   img:OBJ+'Confidential/Confidential_Refillable Skincare Vessels.png', hasPage:false, confidential:true, href:null},
-  {name:'Portable Humidifier',         year:'2025', client:'Canopy',         img:OBJ+'Canopy_Portable Humidifier.png',                     hasPage:false, confidential:false, href:null},
-  // Row 6
-  {name:'Fertilizer Bag',              year:'2022', client:'Arber',          img:OBJ+'Arber_Fertilizer Bag.png',                           hasPage:false, confidential:false, href:null},
-  {name:'Countertop Wet Vacuum',       year:'2024', client:'Clara',          img:OBJ+'Clara_Countertop Wet Vacuum.png',                    hasPage:false, confidential:false, href:null},
-  {name:'Luxury Retractable Leash',    year:'2020', client:'Confidential',   img:OBJ+'Confidential/Confidential_Luxury Retractable Leash.png', hasPage:false, confidential:true, href:null},
-  {name:'Panic Button',                year:'2021', client:'Firefly',        img:OBJ+'Firefly_Panic Button.png',                           hasPage:false, confidential:false, href:null},
-  {name:'Cookie Flipper',              year:'2023', client:'Made In',        img:OBJ+'Made In_Cookie Flipper.png',                         hasPage:false, confidential:false, href:null},
-  {name:'Confidential',                year:'2025', client:'Lofite',         img:OBJ+'Confidential/Lofite_Confidential.png',               hasPage:false, confidential:true,  href:null},
-  // Row 7 (last slot empty)
-  {name:'Massager Heads',              year:'2021', client:'Rally',          img:OBJ+'Rally_Massager Heads.png',                           hasPage:false, confidential:false, href:null},
-  {name:'Modular Cat Scratcher',       year:'2022', client:'Confidential',   img:OBJ+'Confidential/Confidential_Modular Cat Scratcher.png',hasPage:false, confidential:true,  href:null},
-  {name:'Soil & Root Food Shaker Tin', year:'2023', client:'Arber',          img:OBJ+'Arber_Soil & Root Food Shaker Tin.png',              hasPage:false, confidential:false, href:null},
-  {name:'Confidential',                year:'2020', client:'Open Spaces',    img:OBJ+'Confidential/Open Spaces_Confidential.png',          hasPage:false, confidential:true,  href:null},
-  {name:'Cardboard Box Shredder',      year:'2024', client:'Confidential',   img:OBJ+'Confidential/Confidential_Cardboard Box Shredder.png', hasPage:false, confidential:true, href:null},
-];
+// Content comes from the CMS (content/site.js → window.SITE).
+// project: a project slug (links to /p/slug), 'confidential', or '' (no page).
+// hover (optional): second image shown while hovering the zoomed-in card.
+const projects = (SITE.products || []).map(p => {
+  const confidential = p.project === 'confidential';
+  const hasPage = !confidential && !!p.project && !!(SITE.projects || {})[p.project];
+  return {
+    name: cmsEsc(p.name), year: cmsEsc(p.year), client: cmsEsc(p.client), img: p.img,
+    hoverImg: p.hover || null,
+    hasPage, confidential, href: hasPage ? cmsProjectUrl(p.project) : null,
+  };
+});
+const ROWS = Math.max(1, Math.ceil(projects.length / COLS));
 
-const pvImages = [
-  { src: './images/Pax_Pax Accessories.png',           hover: './images/Hover/Pax_Pax Accessories_Hover.png',           name: 'Pax Accessories',      client: 'Pax Technologies', year: '2023' },
-  { src: './images/Canopy_Portable Humidifier.png',    hover: './images/Hover/Canopy_Portable Humidifier_Hover.png',    name: 'Portable Humidifier',  client: 'Canopy',           year: '2023' },
-  { src: './images/Flaus_Electric Flosser.png',        hover: './images/Hover/Flaus_Electric Flosser_Hover.png',        name: 'Electric Flosser',     client: 'Flaus',            year: '2023' },
-  { src: './images/Saintly_Toiler Foam Dispenser.png', hover: './images/Hover/Saintly_Toiler Foam Dispenser_Hover.png', name: 'Foam Dispenser',       client: 'Saintly',          year: '2023' },
-  { src: './images/Made In_Untensils Set.png',         hover: './images/Hover/Made In_Untensils Set_Hover.png',         name: 'Utensils Set',         client: 'Made In',          year: '2023' },
-  { src: './images/Canopy_Faucet Filter.png',          hover: './images/Hover/Canopy_Faucet Filter_Hover.png',          name: 'Faucet Filter',        client: 'Canopy',           year: '2023' },
-  { src: './images/Canopy_Filtered Showerhead.png',    hover: './images/Hover/Canopy_Filtered Shower Head_Hover.png',   name: 'Filtered Showerhead',  client: 'Canopy',           year: '2023' },
-  { src: './images/Arber_Plant Care Packaging.png',    hover: './images/Hover/Arber_Plant Care Packaging_Hover.png',    name: 'Plant Care Packaging', client: 'Arber',            year: '2023' },
-];
-
-// Layout config: each row is an array of slots.
-// { i: imageIndex, cols: grid columns to span, ratio: height/width }
-// Omit i for an empty spacer slot.
-const pvLayout = [
-  [{ i:0, cols:6, ratio:430/696 }, { cols:2 }, { i:1, cols:3, ratio:430/343 }, { cols:1 }],
-  [{ cols:1 }, { i:2, cols:3, ratio:430/343 }, { cols:3 }, { i:3, cols:3, ratio:224/342 }, { cols:2 }],
-  [{ i:4, cols:3, ratio:225/342 }, { cols:2 }, { i:5, cols:3, ratio:430/343 }, { cols:4 }],
-  [{ cols:3 }, { i:6, cols:3, ratio:430/342 }, { cols:4 }, { i:7, cols:2, ratio:284/225 }],
-];
+// Project view: each featured image is placed on a 12-column grid by the CMS.
+// row/col are 1-based; w = columns wide (2–6); shape: v (4:5), h (5:4), sq (1:1);
+// align: 'top' or 'bottom' within its row. Vertical and horizontal share the
+// same dimensions, just turned 90°.
+const PV_SHAPE_RATIO = { v: 5/4, h: 4/5, sq: 1 }; // height / width
+const pvImages = (SITE.featured || []).map(p => ({
+  src: p.src, hover: p.hover || p.src, name: cmsEsc(p.name), client: cmsEsc(p.client), year: cmsEsc(p.year),
+  href: p.project && (SITE.projects || {})[p.project] ? cmsProjectUrl(p.project) : null,
+  row: +p.row || 1, col: +p.col || 1, w: Math.min(6, Math.max(2, +p.w || 3)),
+  ratio: PV_SHAPE_RATIO[p.shape] || PV_SHAPE_RATIO.v, align: p.align === 'bottom' ? 'end' : 'start',
+}));
 // 8 directions: rotation for the SVG arrow (which points LEFT at 0°)
 const DIRS = {
   'left':       { rot: 0,   dr: 0,  dc: -1 },
@@ -986,18 +926,20 @@ function buildProjectView() {
   grid.innerHTML = '';
   const oldEnd = document.getElementById('pv-end');
   if (oldEnd) oldEnd.remove();
-  pvLayout.forEach(function(row) {
-    row.forEach(function(slot) {
+  // Collapse unused row numbers so empty rows never leave a double gap
+  const usedRows = Array.from(new Set(pvImages.map(p => p.row))).sort((x, y) => x - y);
+  pvImages.forEach(function(p) {
       const el = document.createElement('div');
-      el.style.gridColumn = 'span ' + slot.cols;
-      if (slot.i === undefined) { grid.appendChild(el); return; }
-      const p = pvImages[slot.i];
       el.className = 'pv-slot';
+      el.style.gridRow = String(usedRows.indexOf(p.row) + 1);
+      el.style.gridColumn = Math.min(p.col, 13 - p.w) + ' / span ' + p.w;
+      el.style.alignSelf = p.align;
+      if (p.href) el.addEventListener('click', () => { if (window.goTo) goTo(p.href); else location.href = p.href; });
       const wrap = document.createElement('div');
       wrap.className = 'pv-img-wrap';
       const def = document.createElement('div');
       def.className = 'pv-img-default';
-      def.style.paddingBottom = (slot.ratio * 100).toFixed(2) + '%';
+      def.style.paddingBottom = (p.ratio * 100).toFixed(2) + '%';
       def.style.backgroundImage = 'url(' + JSON.stringify(p.src) + ')';
       const hov = document.createElement('div');
       hov.className = 'pv-img-hover-layer';
@@ -1013,7 +955,6 @@ function buildProjectView() {
       el.appendChild(rule);
       el.appendChild(meta);
       grid.appendChild(el);
-    });
   });
   const end = document.createElement('div');
   end.id = 'pv-end';
@@ -1510,7 +1451,7 @@ function buildMobileLayout() {
 
     const link = document.createElement('a');
     link.className = 'm-card';
-    link.href = (p.client && p.client.includes('Pax')) ? 'pax-project.html' : 'flaus-project.html';
+    if (p.href) link.href = p.href;
 
     const imgDiv = document.createElement('div');
     imgDiv.className = 'm-card-img';

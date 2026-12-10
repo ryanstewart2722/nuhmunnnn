@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<base href="/">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Naman Nanda</title>
+<meta property="og:title" content="Naman Nanda">
+<meta property="og:description" content="Industrial design by Naman Nanda.">
+<meta property="og:image" content="https://www.namannanda.com/images/og-home.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<script src="/content/site.js"></script>
+<script src="/cms.js"></script>
+<style>
+:root { --edge: 20px; }
+@font-face {
+  font-family: 'ABCDiatype';
+  src: url('/fonts/ABCDiatype-Regular.otf') format('opentype');
+  font-weight: normal; font-style: normal;
+}
+*, *::before, *::after {
+  margin: 0; padding: 0; box-sizing: border-box;
+  border: 0 none; outline: 0 none;
+  -webkit-tap-highlight-color: transparent;
+}
+html {
+  width: 100%; height: 100%;
+  background: #D9D9D9;
+  overflow: hidden;
+}
+body {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: #D9D9D9;
+  overflow: hidden;
+  font-family: 'ABCDiatype', Arial, sans-serif;
+  cursor: none;
+  transition: background-color 0.8s ease;
+}
+body * { cursor: none !important; }
+#glass-cursor {
+  position: fixed; pointer-events: none; z-index: 9990;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  opacity: 0; transform: translate(-50%,-50%) scale(0.4);
+  transition: opacity 0.22s ease, transform 0.3s cubic-bezier(0.4,0,0.2,1);
+}
+#glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+
+/* ── Frame — all 4 strips always fixed ── */
+#bl { position: fixed; top:0; left:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; transition: background-color 1.2s ease; }
+#br { position: fixed; top:0; right:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; transition: background-color 1.2s ease; }
+#nav {
+  position: fixed; top:0; left:0; right:0; height:28px;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 15px; background:#D9D9D9; z-index:200;
+  transition: background-color 1.2s ease;
+}
+#nav a { font-family:'ABCDiatype',Arial,sans-serif; font-size: 12px; color:#1a1a1a; text-decoration:none; }
+#nav a:hover { opacity:0.5; }
+#nav-center {
+  position:absolute; left:50%; transform:translateX(-50%);
+  font-family:'ABCDiatype',Arial,sans-serif; font-size: 14px; color:#1a1a1a;
+}
+#footer {
+  position:fixed; bottom:0; left:0; right:0; height:28px;
+  display:flex; align-items:center; justify-content:flex-start; padding-left:20px;
+  background:#D9D9D9; z-index:200;
+  font-family:'ABCDiatype',Arial,sans-serif; font-size: 12px; color:#1a1a1a;
+  transition: background-color 1.2s ease;
+}
+#status-copy { opacity:0.45; }
+#status-bar { position:absolute; left:50%; transform:translateX(-50%); pointer-events:none; }
+@keyframes hue-cycle { 0% { color: hsl(0,42%,67%); } 44% { color: hsl(158,42%,67%); } 55% { color: hsl(222,42%,67%); } 100% { color: hsl(360,42%,67%); } }
+#nav-center:hover { animation:hue-cycle 1.5s linear infinite; opacity:1 !important; }
+#party-toggle { background:none; border:none; padding:0; cursor:pointer; color:#1a1a1a; opacity:0.45; position:absolute; right:10px; top:50%; transform:translateY(-50%); line-height:0; }
+#party-toggle:hover { animation:hue-cycle 1.5s linear infinite; opacity:1; }
+body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; }
+
+/* ── Scroll viewport ── */
+#clip {
+  position:absolute;
+  top:28px; bottom:28px; left:15px; right:15px;
+  overflow:hidden;
+  background:#fff;
+}
+
+/*
+  #page fills clip width exactly.
+  All child elements use CSS var(--u) — one design unit —
+  set in JS as clip.offsetWidth / 1440. This scales every
+  pixel coordinate from the 1440px Figma frame proportionally.
+*/
+#page {
+  position:absolute;
+  top:0; left:0;
+  width:100%;
+  background:#fff;
+  will-change:transform;
+}
+
+/* ── Scaled module system ──
+   Each .mod is absolutely positioned using --u units via JS.
+   Children use width/height as % of module or aspect-ratio.
+*/
+.mod {
+  position:absolute;
+  font-family:'ABCDiatype',Arial,sans-serif;
+  font-size:12px; color:#1a1a1a; line-height:normal;
+}
+
+/* ── Image slots ── */
+.img-slot { background:#d9d9d9; }
+.img-slot.light { background:#f6f6f6; }
+.img-slot.dark  { background:#1a1a1a; }
+/* Lazy: blurred + invisible, transition to sharp */
+.img-slot {
+  filter:blur(40px); opacity:0;
+  transition:filter 1.4s cubic-bezier(0.25,0,0.1,1), opacity 1.2s ease;
+}
+.img-slot.loaded { filter:blur(0); opacity:1; }
+
+/* ── Slideshow ── */
+.img-slot.ss {
+  position: relative;
+  overflow: hidden;
+  cursor: none;
+}
+/* Flash overlay — snaps on, fades out slowly */
+.ss-flash {
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0.38);
+  filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: none;
+}
+.ss-flash.snap { opacity: 1; transition: none; }
+.ss-flash.fade {
+  opacity: 0; filter: blur(0px);
+  transition: opacity 0.45s ease-out, filter 0.38s ease-out;
+}
+/* Custom Prev/Next cursor */
+#ss-cursor {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-size: 12px;
+  color: #fff;
+  mix-blend-mode: difference;
+  white-space: nowrap;
+  user-select: none; -webkit-user-select: none;
+  opacity: 0; transform: translate(-50%, -50%) scale(0.8);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.4,0,0.2,1);
+}
+#ss-cursor.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+/* ── Two-column rows ── */
+.row-2 { display:flex; gap:10px; }
+.col-2 { display:flex; flex-direction:column; gap:5px; flex:1 1 0; }
+
+/* ── Glass card ──
+   No CSS transition on max-height — openness is a continuous value recalculated
+   every animation frame in JS (see updateCardOpenness()), and a CSS transition on
+   the same property would fight it, desyncing the visual result from the number
+   actually being set. #card-body's opacity/pointer-events are likewise driven
+   continuously by JS, not by a binary .open class rule. */
+#glass-card {
+  position:absolute;
+  background:rgba(255,255,255,0.62);
+  backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  border:0.5px solid rgba(255,255,255,0.7);
+  border-radius:20px; /* placeholder — tune live */
+  overflow:hidden;          /* always hidden — scroll handled by #card-scroll */
+  z-index:200;
+  cursor:pointer;
+  max-height:63px;
+}
+#glass-card.open { cursor:default; }
+#glass-card.open #card-header { cursor:pointer; }
+
+/* Inner scroll wrapper — scrolls content when card is taller than available space */
+#card-scroll {
+  overflow-y:auto;
+  scrollbar-width:none;
+  height:100%;
+}
+#card-scroll::-webkit-scrollbar { display:none; }
+
+#card-inner { padding:25px; }
+
+/* ── Rotating × toggle icon ──
+   × at 0°  = open state  (click to collapse)
+   × at 45° = closed state (looks like +, click to expand) */
+.rot-x {
+  display:inline-block;
+  font-size:12px; line-height:1;
+  transition:transform 0.38s cubic-bezier(0.77,0,0.175,1);
+  transform:rotate(0deg);
+  cursor:pointer;
+}
+.rot-x.closed { transform:rotate(45deg); }
+
+/* ── Collapsible section body ── */
+.s-body {
+  overflow:hidden;
+  max-height:600px;
+  opacity:1;
+  transition:max-height 0.45s cubic-bezier(0.77,0,0.175,1),
+             opacity 0.3s ease;
+}
+.s-body.collapsed {
+  max-height:0;
+  opacity:0;
+}
+
+/* ── Section head — full row is clickable ── */
+.card-section-head {
+  cursor:pointer;
+  user-select:none;
+}
+
+.card-rule { height:1px; background:#1a1a1a; margin-bottom:3px; }
+
+.card-header-row {
+  position:relative; height:13px;
+  font-family:'ABCDiatype',Arial,sans-serif; font-size:12px; color:#1a1a1a;
+}
+.h-name   { position:absolute; left:0; white-space:nowrap; }
+.h-toggle {
+  position:absolute; right:0;
+  background:none; cursor:pointer;
+  font-family:'ABCDiatype',Arial,sans-serif; font-size:12px; color:#1a1a1a;
+}
+
+/* Year and client positioned via JS (proportional to card width) */
+.h-year   { position:absolute; white-space:nowrap; }
+.h-client { position:absolute; white-space:nowrap; }
+
+/* Card body */
+#card-desc { margin-top:39px; }
+.card-p {
+  font-size:12px; line-height:1.55; color:#1a1a1a;
+  margin-bottom:1em;
+}
+.card-p:last-child { margin-bottom:0; }
+/* Figma paragraph indent — ~32% of the content width */
+.card-p-indent { text-indent:32%; }
+
+.card-section { margin-top:15px; }
+.card-section-head {
+  border-top:1px solid #1a1a1a; padding-top:4px;
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:12px; color:#1a1a1a;
+}
+/* Padding lives INSIDE .s-body-pad so it's clipped with max-height:0 */
+.s-body { overflow:hidden; }
+.s-body-pad { padding-top:15px; }
+.card-table { position:relative; }
+.card-table .col-a { font-size:12px; line-height:1.7; }
+.card-table .col-b {
+  position:absolute; top:0; left:214px;
+  font-size:12px; line-height:1.7;
+}
+.card-also-img { background:#d9d9d9; margin-bottom:7px; }
+.card-also-meta { display:flex; gap:74px; font-size:12px; margin-bottom:5px; }
+.card-also-link { font-size:12px; color:rgba(0,0,0,0.45); }
+
+/* Hidden by default — mobile media query turns it on */
+#mobile-project { display: none; }
+
+/* ── Mobile ── */
+@media (max-width:768px) {
+  html {
+    height: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  html::-webkit-scrollbar { display: none; }
+  body {
+    position: relative;
+    top: auto; left: auto; right: auto; bottom: auto;
+    width: 100%; height: auto;
+    overflow: visible;
+    cursor: auto;
+    background: #D9D9D9;
+    padding: 28px 0;
+  }
+  #nav    { position: fixed; top: 0; left: 0; right: 0; z-index: 200; }
+  #footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 200; }
+  /* #bl and #br stay visible on all screen sizes */
+  #clip { display: none !important; }
+
+  #mobile-project {
+    display: block;
+    background: #fff;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    margin: 0 15px;
+  }
+  #mobile-project::-webkit-scrollbar { display: none; }
+
+  /* ─ Sticky info widget ─ */
+  #mp-widget {
+    position: sticky;
+    top: 10px;
+    z-index: 50;
+    margin: 10px 10px 0;
+    background: rgba(0,0,0,0.05);
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    border: 0.5px solid rgba(0,0,0,0.1);
+    overflow: hidden;
+    cursor: pointer;
+    max-height: 40px;
+    transition: max-height 0.55s cubic-bezier(0.77,0,0.175,1);
+  }
+  #mp-widget.open {
+    max-height: 55vh;
+    cursor: default;
+  }
+  #mp-widget.open #mp-widget-header { cursor: pointer; }
+
+  #mp-widget-header {
+    padding: 10px 10px 8px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #mp-widget-scroll {
+    overflow-y: auto;
+    max-height: calc(55vh - 40px);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 0 10px 10px;
+  }
+  #mp-widget-scroll::-webkit-scrollbar { display: none; }
+
+  /* Override JS-absolute positions inside the cloned card body */
+  #mp-widget-scroll .mp-card-desc { width: auto !important; margin-top: 20px; }
+  #mp-widget-scroll .card-table { position: static; }
+  #mp-widget-scroll .card-table .col-b { position: static; margin-top: 4px; }
+  #mp-widget-scroll .card-also-img {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 200/239;
+    background-size: calc(100% + 4px) calc(100% + 4px) !important;
+  }
+  #mp-widget-scroll .card-also-meta { gap: 16px; flex-wrap: wrap; }
+
+  .mp-header {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 2px 0 0;
+    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-size: 12px;
+    color: #1a1a1a;
+  }
+  .mp-h-name  { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mp-h-year,
+  .mp-h-client { flex: 0 0 auto; }
+
+  /* Toggle sits inline in flex row — override absolute from desktop .h-toggle */
+  #mp-toggle {
+    position: static !important;
+    background: none;
+    flex-shrink: 0;
+  }
+
+  /* ─ Images section — 10px padding gives gap to white box edges ─ */
+  #mp-images {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mp-img {
+    width: 100%;
+    overflow: hidden;
+    background-color: #e8e8e8;
+    background-size: calc(100% + 4px) calc(100% + 4px);
+    background-position: center;
+    background-repeat: no-repeat;
+    display: block;
+  }
+  .mp-img-cap {
+    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-size: 12px;
+    color: #1a1a1a;
+    padding: 4px 0 0;
+  }
+
+  /* ─ Next project ─ */
+  .mp-next-label {
+    display: block;
+    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-size: 15px;
+    color: #1a1a1a;
+    padding: 14px 10px 8px;
+  }
+  .mp-next-card {
+    width: calc(100% - 20px);
+    margin: 0 10px 20px;
+    aspect-ratio: 1418/306;
+    overflow: hidden;
+    position: relative;
+  }
+  .mp-next-bg {
+    position: absolute; inset: 0;
+    background-color: #1a1a1a;
+    background-size: calc(100% + 4px) calc(100% + 4px);
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .mp-next-title {
+    position: absolute; left: 10px; top: 10px; z-index: 2;
+    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-size: 12px; color: #fff; white-space: nowrap;
+  }
+  .mp-next-meta {
+    position: absolute; right: 10px; top: 10px; z-index: 2;
+    font-family: 'ABCDiatype', Arial, sans-serif;
+    font-size: 12px; color: #fff;
+    display: flex; gap: 10px;
+  }
+}
+
+/* ── Case Study / Gallery pill toggle — same spec as products.html ── */
+#view-toggle {
+  position: fixed;
+  /* 20px in from the white area's edges — same margin as the glass card
+     (card sits 20px from top and right of #clip; clip starts 15px/28px in) */
+  left: 35px; top: 48px;
+  display: flex; align-items: center; gap: 0;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  border-radius: 100px;
+  padding: 4px 5px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  z-index: 960; /* above the gallery overlay (z 900) so it stays clickable */
+  user-select: none; -webkit-user-select: none;
+}
+#vt-slider {
+  position: absolute;
+  top: 4px; bottom: 4px; left: 0;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  border-radius: 100px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: transform 0.3s, width 0.3s;
+  pointer-events: none;
+  z-index: 0;
+}
+.vt-label {
+  font-family: 'ABCDiatype', Arial, sans-serif;
+  font-size: 12px; line-height: 1; color: rgba(0,0,0,0.45);
+  transition: color 0.15s ease;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+  height: 23px;
+  display: flex; align-items: center;
+  padding: 0 11px;
+}
+.vt-label.active { color: #000; }
+.vt-label:hover  { color: #000; }
+#view-toggle:hover .vt-label       { color: rgba(0,0,0,0.45); }
+#view-toggle:hover .vt-label:hover { color: #000; }
+@media (max-width:768px) { #view-toggle { display: none !important; } }
+</style>
+<style>
+/* ═══ Block layout — flow, scaled by --u (1 Figma px at 1440 wide) ═══ */
+#page { --u: 1px; }
+.blk { position: relative; margin-top: calc(var(--u) * var(--space, 60)); font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; line-height: normal; }
+.blk p.cap { margin-top: 5px; }
+.blk p.cap.lg { font-size: 14px; }
+.blk p.cap.c { text-align: center; }
+.slot-empty { display: flex; align-items: center; justify-content: center; color: rgba(0,0,0,0.4); font-size: 12px; }
+.blk-single .col, .blk-video.v-vertical .col { width: calc(var(--u) * 709); margin: 0 auto; }
+.blk-single-slideshow .col { width: calc(var(--u) * 699.2); margin: 0 auto; }
+.blk-full, .blk-full-slideshow, .blk-video.v-full { margin-left: calc(var(--u) * 10); margin-right: calc(var(--u) * 10); }
+.blk.edge { margin-left: 0; margin-right: 0; }
+.blk-two .row { display: flex; gap: calc(var(--u) * 10); margin: 0 calc(var(--u) * 10); }
+.blk-two .row > div { flex: 1 1 0; display: flex; flex-direction: column; gap: 5px; }
+.blk-two .row p.cap { margin-top: 0; }
+.blk-stagger .row { display: flex; gap: calc(var(--u) * 182); padding-left: calc(var(--u) * 101); }
+.blk-stagger .row > div { width: calc(var(--u) * 527); flex-shrink: 0; }
+.blk-stagger p.cap { margin-top: calc(var(--u) * 113); }
+.blk-strip .row { display: flex; gap: calc(var(--u) * 10); margin-left: calc(var(--u) * 10); }
+.blk-strip .row > div { flex-shrink: 0; }
+.blk-strip .img-slot { height: calc(var(--u) * 198); }
+.blk-label { margin-left: calc(var(--u) * 10); font-size: 20px; }
+.blk-text { margin-left: calc(var(--u) * 10); width: calc(var(--u) * 709); font-size: 14px; line-height: 1.45; }
+.blk-text.center { margin-left: auto; margin-right: auto; text-align: center; }
+.blk-text p + p { margin-top: 0.9em; }
+.blk video { display: block; width: 100%; background: #1a1a1a; object-fit: cover; }
+.blk-next { padding-top: calc(var(--u) * 48); }
+.blk-next .next-label { position: absolute; top: 0; left: calc(var(--u) * 10); font-size: 20px; }
+.blk-next .next-card { position: relative; overflow: hidden; cursor: pointer; background: #1a1a1a center / cover no-repeat; }
+.blk-next .next-card .t, .blk-next .next-card .m { position: absolute; top: 17px; z-index: 2; font-size: 15px; color: #fff; white-space: nowrap; }
+.blk-next .next-card .t { left: 20px; }
+.blk-next .next-card .m { right: 10px; display: flex; gap: 10px; }
+.blk-next.dark .next-card .t, .blk-next.dark .next-card .m { color: #1a1a1a; }
+.blk.cms-flash { outline: 2px solid #1e9be9; outline-offset: 4px; transition: outline-color 1.2s ease; }
+.blk.cms-flash.fade { outline-color: transparent; }
+#not-found { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: rgba(0,0,0,0.45); }
+@media (max-width:768px) {
+  .mp-text { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 13px; line-height: 1.45; color: #1a1a1a; }
+  .mp-text p + p { margin-top: 0.9em; }
+  #mp-images video { display: block; width: 100%; background: #1a1a1a; }
+}
+</style>
+<link rel="icon" type="image/png" href="/images/favicon.png">
+</head>
+<body>
+
+<div id="bl"></div>
+<div id="glass-cursor"></div>
+<div id="br"></div>
+<nav id="nav">
+  <a href="products.html">Work</a>
+  <a id="nav-center" href="index.html">Naman Nanda</a>
+  <a href="about.html">About</a>
+</nav>
+
+<div id="view-toggle">
+  <span id="vt-slider"></span>
+  <span class="vt-label active" id="vt-case">Case Study</span>
+  <span class="vt-label"        id="vt-gallery">Gallery</span>
+</div>
+
+<div id="clip">
+  <div id="page"></div>
+
+  <div id="glass-card">
+    <div id="card-scroll">
+    <div id="card-inner">
+      <div class="card-rule" id="card-rule"></div>
+      <div class="card-header-row" id="card-header">
+        <span class="h-name" id="h-name"></span>
+        <span class="h-year" id="h-year"></span>
+        <span class="h-client" id="h-client"></span>
+        <button class="h-toggle rot-x closed" id="card-toggle">&#215;</button>
+      </div>
+      <div id="card-body"></div>
+      <div id="card-spacer"></div>
+    </div>
+    </div>
+  </div>
+
+  <div id="scroll-blur" style="
+    position:absolute;bottom:0;left:0;right:0;height:180px;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
+    mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
+    opacity:0;pointer-events:none;z-index:50;
+  "></div>
+</div>
+
+<div id="party-bg"></div>
+<div id="footer"><span id="status-copy">© 2026 All Rights Reserved</span><span id="status-bar"></span><button id="party-toggle" title="Party Mode"><svg width="51" height="30" viewBox="0 0 51 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M39.0565 20H38.3481C39.4399 18.3361 39.9873 16.6694 39.9873 15C39.9873 14.3472 39.9082 13.7 39.7502 13.0583C39.6272 12.5389 39.4516 12.0389 39.2292 11.5611C39.0857 11.25 38.793 10.7278 38.3452 10H39.0535C39.7414 10.8694 40.2478 11.7444 40.5785 12.6222C40.8595 13.3778 41 14.1694 41 14.9944C41 15.9306 40.8097 16.8361 40.4322 17.7111C40.0546 18.5861 39.595 19.3472 39.0535 20H39.0565ZM34.2825 12.4611C34.6835 12.4611 35.0787 12.5611 35.4679 12.7583C35.8572 12.9556 36.1558 13.2389 36.3724 13.6056C36.589 13.9722 36.6973 14.3556 36.6973 14.75C36.6973 15.3861 36.4602 15.925 35.989 16.3722C35.5177 16.8194 34.9499 17.0444 34.2825 17.0444C33.6151 17.0444 33.0444 16.8194 32.5731 16.3722C32.1019 15.925 31.8648 15.3833 31.8648 14.75C31.8648 14.35 31.9731 13.9694 32.1897 13.6028C32.4063 13.2361 32.7078 12.9556 33.0941 12.7583C33.4805 12.5611 33.8786 12.4611 34.2825 12.4611ZM29.491 12.8306L29.2393 11.4056V10.1306H30.3632V11.4056L30.0998 12.8306H29.491ZM22.0183 14.9889H22.6886C22.6886 15.9667 23.1335 16.7 24.0262 17.1833C24.4712 17.4306 24.919 17.5528 25.3639 17.5528C25.8088 17.5528 26.2566 17.4306 26.7015 17.1833C27.5972 16.6944 28.045 15.9611 28.045 14.9889H28.7153C28.7153 16.2111 28.1563 17.125 27.0381 17.7361C26.4791 18.0417 25.923 18.1944 25.3668 18.1944C24.8107 18.1944 24.2516 18.0417 23.6955 17.7361C22.5803 17.125 22.0242 16.2111 22.0242 14.9889H22.0183ZM20.587 12.8306L20.3353 11.4056V10.1306H21.4593V11.4056L21.1958 12.8306H20.587ZM16.4541 12.4611C16.8551 12.4611 17.2502 12.5611 17.6395 12.7583C18.0259 12.9556 18.3274 13.2389 18.544 13.6056C18.7606 13.9722 18.8688 14.3556 18.8688 14.75C18.8688 15.3861 18.6318 15.925 18.1605 16.3722C17.6893 16.8194 17.1214 17.0444 16.4541 17.0444C15.7867 17.0444 15.2159 16.8194 14.7447 16.3722C14.2734 15.925 14.0364 15.3833 14.0364 14.75C14.0364 14.35 14.1447 13.9694 14.3612 13.6028C14.5778 13.2361 14.8793 12.9556 15.2657 12.7583C15.6521 12.5611 16.0501 12.4611 16.4541 12.4611ZM11.9465 20C11.402 19.3472 10.9425 18.5861 10.5649 17.7111C10.1873 16.8361 10 15.9306 10 14.9944C10 14.1694 10.1405 13.3778 10.4215 12.6222C10.7522 11.7444 11.2586 10.8694 11.9465 10H12.6548C12.2128 10.7222 11.9201 11.2361 11.7767 11.5444C11.5542 12.0222 11.3786 12.5222 11.2498 13.0417C11.0918 13.6917 11.0127 14.3417 11.0127 14.9972C11.0127 16.6667 11.5601 18.3333 12.6519 19.9972H11.9435L11.9465 20Z" fill="currentColor"/></svg></button></div>
+<div id="mobile-project"></div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  PROJECT PAGE — rendered from window.SITE.projects[slug]
+//  URL: /p/<slug>  (or project.html?p=<slug>)
+// ════════════════════════════════════════════════════════
+const SLUG = new URLSearchParams(location.search).get('p') ||
+             decodeURIComponent((location.pathname.match(/\/p\/([^/?#]+)/) || [])[1] || '');
+let P = (SITE.projects || {})[SLUG];
+const W = 1440;
+const CARD = { w: 400, hClosed: 63 }, CARD_YEAR = 238, CARD_CLIENT = 297;
+
+const clip = document.getElementById('clip');
+const page = document.getElementById('page');
+let u = 1;
+function px(n) { return Math.round(n * u) + 'px'; }
+
+// ── tiny DOM helper ──
+function h(tag, attrs, kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') Object.assign(el.style, v);
+    else if (k === 'text') el.textContent = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  (kids || []).forEach(c => c != null && el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+  return el;
+}
+const bgUrl = src => 'url("' + src + '")';
+const ratio = (im, fw, fh) => (im && im.w && im.h) ? im.w + '/' + im.h : fw + '/' + fh;
+
+function slot(im, fw, fh, extra) {
+  const el = h('div', { class: 'img-slot loaded' + (extra ? ' ' + extra : '') });
+  el.style.aspectRatio = ratio(im, fw, fh);
+  if (im && im.src) el.style.backgroundImage = bgUrl(im.src);
+  el.style.backgroundSize = 'cover';
+  el.style.backgroundPosition = 'center';
+  if (!im || !im.src) { el.classList.add('slot-empty'); if (window.CMS_DRAFT) el.textContent = 'Add an image'; }
+  return el;
+}
+function cap(text, b, center) {
+  if (!text) return null;
+  return h('p', { class: 'cap' + (b.captionLarge ? ' lg' : '') + ((center || b.captionCenter) ? ' c' : ''), text });
+}
+function paras(text) {
+  return String(text || '').split(/\n\s*\n/).filter(s => s.trim()).map(s => h('p', { text: s.trim() }));
+}
+
+// ── Slideshows: data-ss-id → images ──
+const SS = {};
+
+const RENDER = {
+  single(b) {
+    const im = (b.images || [])[0];
+    return [h('div', { class: 'col' }, [slot(im, 709, 906), cap(im && im.caption, b, true)])];
+  },
+  'single-slideshow'(b, i) {
+    const ims = b.images || [];
+    const s = slot(ims[0], 709, 906, ims.length > 1 ? 'ss' : '');
+    if (ims.length > 1) { s.dataset.ssId = 'ss-' + i; SS['ss-' + i] = ims; }
+    const c = cap((ims[0] || {}).caption, b, true) || h('p', { class: 'cap c' });
+    c.dataset.ssCap = 'ss-' + i;
+    return [h('div', { class: 'col' }, [s, c])];
+  },
+  full(b) {
+    const im = (b.images || [])[0];
+    return [slot(im, 1418, 726), cap(im && im.caption, b)];
+  },
+  'full-slideshow'(b, i) {
+    const ims = b.images || [];
+    const s = slot(ims[0], 1398, 906, ims.length > 1 ? 'ss' : '');
+    if (ims.length > 1) { s.dataset.ssId = 'ss-' + i; SS['ss-' + i] = ims; }
+    const c = cap((ims[0] || {}).caption, b) || h('p', { class: 'cap' });
+    c.dataset.ssCap = 'ss-' + i;
+    return [s, c];
+  },
+  two(b) {
+    const ims = b.images || [];
+    return [h('div', { class: 'row' }, [0, 1].map(k => h('div', null, [slot(ims[k], 709, 906), cap((ims[k] || {}).caption, b)])))];
+  },
+  stagger(b) {
+    const ims = b.images || [];
+    return [h('div', { class: 'row' }, [0, 1].map(k => h('div', null, [slot(ims[k], 527, 673), cap((ims[k] || {}).caption, b)])))];
+  },
+  strip(b) {
+    const ims = b.images || [];
+    return [h('div', { class: 'row' }, ims.map(im => {
+      const s = slot(im, 4, 3);
+      const r = (im.w && im.h) ? im.w / im.h : 4 / 3;
+      const wrap = h('div', null, [s, cap(im.caption, b)]);
+      wrap.style.width = 'calc(var(--u) * ' + (198 * r).toFixed(2) + ')';
+      return wrap;
+    }))];
+  },
+  label(b) { return [document.createTextNode(b.text || '')]; },
+  text(b) { return paras(b.text); },
+  video(b) {
+    const v = b.video || {};
+    const el = v.src
+      ? h('video', { src: v.src, autoplay: '', muted: '', loop: '', playsinline: '', preload: 'metadata' })
+      : h('div', { class: 'img-slot loaded slot-empty', text: window.CMS_DRAFT ? 'Add a video' : '' });
+    if (el.tagName === 'VIDEO') el.muted = true;
+    el.style.aspectRatio = (v.w && v.h) ? v.w + '/' + v.h : (b.layout === 'vertical' ? '709/906' : '16/9');
+    const inner = [el, cap(v.caption, b, b.layout === 'vertical')];
+    return b.layout === 'vertical' ? [h('div', { class: 'col' }, inner)] : inner;
+  },
+  next(b) {
+    const target = (SITE.projects || {})[b.project] || {};
+    const card = h('div', { class: 'next-card', onclick: () => go(cmsProjectUrl(b.project)) }, [
+      h('p', { class: 't', text: b.title || target.title || '' }),
+      h('div', { class: 'm' }, [h('span', { text: b.year || target.year || '' }), h('span', { text: b.client || target.client || '' })]),
+    ]);
+    if (b.img && b.img.src) card.style.backgroundImage = bgUrl(b.img.src);
+    card.style.height = 'calc(var(--u) * ' + (b.height || 306) + ')';
+    return [h('div', { class: 'next-label', text: b.label || 'Next Project' }), card];
+  },
+};
+
+function go(url) { if (window.goTo) window.goTo(url); else location.href = url; }
+
+function renderBlocks() {
+  page.innerHTML = '';
+  for (const k in SS) delete SS[k];
+  if (!P) { page.appendChild(h('div', { id: 'not-found', text: 'This project doesn’t exist yet.' })); page.style.height = '100%'; return; }
+  page.style.height = '';
+  (P.blocks || []).forEach((b, i) => {
+    const fn = RENDER[b.type];
+    if (!fn) return;
+    const el = h('section', {
+      class: 'blk blk-' + b.type + (b.edge ? ' edge' : '') + (b.dark ? ' dark' : '') +
+             (b.align === 'center' ? ' center' : '') + (b.type === 'video' ? ' v-' + (b.layout || 'full') : ''),
+      'data-i': i,
+    }, fn(b, i));
+    el.style.setProperty('--space', b.space == null ? 60 : b.space);
+    page.appendChild(el);
+  });
+}
+
+// ── Glass card content ──
+function table(rows, id) {
+  return h('div', { class: 'card-table', id }, [
+    h('div', { class: 'col-a' }, rows.map(r => h('div', { text: r[0] || '' }))),
+    h('div', { class: 'col-b' }, rows.map(r => h('div', { text: r[1] || '' }))),
+  ]);
+}
+function section(title, content, last) {
+  return h('div', { class: 'card-section', id: last ? 'card-last-section' : null }, [
+    h('div', { class: 'card-section-head', onclick: function () { toggleSection(this); } }, [h('span', { text: title }), h('span', { class: 'rot-x closed', text: '×' })]),
+    h('div', { class: 's-body collapsed' }, [h('div', { class: 's-body-pad' }, content)]),
+  ]);
+}
+function renderCard() {
+  document.getElementById('glass-card').style.display = P ? '' : 'none';
+  if (!P) return;
+  document.title = (P.title || 'Project') + ' — Naman Nanda';
+  document.getElementById('h-name').textContent = P.title || '';
+  document.getElementById('h-year').textContent = P.year || '';
+  document.getElementById('h-client').textContent = P.client || '';
+  const body = document.getElementById('card-body');
+  body.innerHTML = '';
+  const desc = h('div', { id: 'card-desc' }, (P.description || []).filter(Boolean).map(t => h('p', { class: 'card-p card-p-indent', text: t })));
+  body.appendChild(desc);
+  const secs = [];
+  const credits = (P.credits || []).filter(r => r[0] || r[1]);
+  const awards = (P.awards || []).filter(r => r[0] || r[1]);
+  if (credits.length) secs.push(['Credits', [table(credits, 'card-credits')]]);
+  if (awards.length) secs.push(['Awards', [table(awards, 'card-awards')]]);
+  const al = P.alsoLike;
+  if (al && al.project && (SITE.projects || {})[al.project]) {
+    const t = SITE.projects[al.project];
+    const url = cmsProjectUrl(al.project);
+    const im = h('div', { class: 'card-also-img img-slot loaded', id: 'card-also-img', onclick: () => go(url) });
+    Object.assign(im.style, { width: '200px', height: '239px', backgroundSize: 'cover', backgroundPosition: 'center', cursor: 'pointer' });
+    if (al.img) im.style.backgroundImage = bgUrl(al.img);
+    secs.push(['You Might Also Like:', [
+      im,
+      h('div', { class: 'card-also-meta' }, [h('span', { text: al.title || t.title || '' }), h('span', { text: al.year || t.year || '' }), h('span', { text: al.client || t.client || '' })]),
+      h('p', { class: 'card-also-link', text: 'View Next →', onclick: () => go(url) }),
+    ]]);
+  }
+  secs.forEach(([t, c], i) => body.appendChild(section(t, c, i === secs.length - 1)));
+}
+
+// ════════════════════════════════════════════════════════
+//  LAYOUT
+// ════════════════════════════════════════════════════════
+function layout() {
+  u = clip.offsetWidth / W;
+  page.style.setProperty('--u', u + 'px');
+
+  const card = document.getElementById('glass-card');
+  const cardW = Math.round(CARD.w * u);
+  openMaxH = clip.offsetHeight - 20 - 20;
+  card.style.top = '20px';
+  card.style.right = '20px';
+  card.style.width = cardW + 'px';
+  // card's own max-height is driven continuously by updateCardOpenness() in tick(),
+  // not set here.
+  // card-scroll gets the same height cap so it knows when to scroll
+  document.getElementById('card-scroll').style.maxHeight = openMaxH + 'px';
+  const innerPad = Math.round(25 * u);
+  document.getElementById('card-inner').style.cssText += `;padding:${innerPad}px ${innerPad}px 0 ${innerPad}px`;
+  document.getElementById('card-spacer').style.height = innerPad + 'px';
+  const innerW = cardW - innerPad * 2;
+  document.getElementById('card-rule').style.width = innerW + 'px';
+  document.getElementById('h-year').style.left = Math.round(CARD_YEAR * (innerW / 348)) + 'px';
+  document.getElementById('h-client').style.left = Math.round(CARD_CLIENT * (innerW / 348)) + 'px';
+  ['card-desc', 'card-credits', 'card-awards'].forEach(id => { const el = document.getElementById(id); if (el) el.style.width = innerW + 'px'; });
+  targetY = Math.min(targetY, maxScroll());
+}
+
+// ════════════════════════════════════════════════════════
+//  SMOOTH SCROLL — lerp via transform:translateY on #page
+// ════════════════════════════════════════════════════════
+let targetY = 0, currentY = 0;
+const LERP = 0.05;
+function maxScroll() { return Math.max(0, page.offsetHeight - clip.offsetHeight); }
+function clampScroll(v) { return Math.min(Math.max(v, 0), maxScroll()); }
+
+let swipeBackAcc = 0;
+clip.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) {
+    if (window.CMS_DRAFT) return;
+    swipeBackAcc += e.deltaX;
+    if (swipeBackAcc < -300) { swipeBackAcc = 0; history.back(); }
+    else if (swipeBackAcc > 300) { swipeBackAcc = 0; history.forward(); }
+  } else {
+    swipeBackAcc = 0;
+    targetY = clampScroll(targetY + e.deltaY * 1.2);
+    manualOverride = null; // any real scroll input hands control back to the scroll position
+  }
+}, { passive: false });
+document.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) return;
+  targetY = clampScroll(targetY + e.deltaY * 1.2);
+  manualOverride = null;
+}, { passive: false });
+let touchY0 = 0;
+clip.addEventListener('touchstart', e => { touchY0 = e.touches[0].clientY; }, { passive: true });
+clip.addEventListener('touchmove', e => {
+  const dy = touchY0 - e.touches[0].clientY;
+  touchY0 = e.touches[0].clientY;
+  targetY = clampScroll(targetY + dy);
+  manualOverride = null;
+}, { passive:true });
+
+document.addEventListener('keydown', e => {
+  const map = { ArrowDown:80, ArrowUp:-80, PageDown:500, PageUp:-500 };
+  if (map[e.key] !== undefined) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); manualOverride = null; }
+});
+
+const scrollBlur = document.getElementById('scroll-blur');
+function tick() {
+  const diff = targetY - currentY;
+  currentY = Math.abs(diff) < 0.04 ? targetY : currentY + diff * LERP;
+  page.style.transform = `translateY(${-currentY}px)`;
+  if (scrollBlur) scrollBlur.style.opacity = Math.min(Math.abs(diff) * 0.012, 0.85).toFixed(3);
+  updateCardOpenness();
+  requestAnimationFrame(tick);
+}
+
+// ════════════════════════════════════════════════════════
+//  GLASS CARD TOGGLE
+// ════════════════════════════════════════════════════════
+const card = document.getElementById('glass-card');
+const cardScroll = document.getElementById('card-scroll');
+const cardBody   = document.getElementById('card-body');
+const toggle     = document.getElementById('card-toggle');
+let openMaxH = 800; // updated by layout()
+
+// ── Scroll-scrubbed openness ──
+// One continuous value (0 = closed, 1 = open), recalculated every frame — not a
+// triggered "open"/"closed" toggle. Scroll-driven case is set directly (no easing
+// on top — currentY is already smoothly lerped by the page's own scroll animation,
+// so a second lerp here would just add lag and make the card chase the scroll
+// instead of tracking it). A click pins it to 0 or 1 and eases toward that target;
+// any subsequent scroll input clears the pin and hands control back to scroll.
+let openness = 1;
+let manualOverride = null; // null = follow scroll; 0 or 1 = pinned by a click
+const EASE = 0.14; // placeholder — tune live, only used for the manual-click case
+
+function scrollDrivenOpenness() {
+  const block = page.querySelector('.blk');
+  if (!block) return 1;
+  const heroTop = block.offsetTop;
+  const heroBottom = heroTop + block.offsetHeight;
+  const progress = Math.min(1, Math.max(0, (currentY - heroTop) / (heroBottom - heroTop)));
+  return 1 - progress;
+}
+
+function applyOpenness(v) {
+  const isOpenNow = v > 0.5;
+  card.classList.toggle('open', isOpenNow);
+  toggle.classList.toggle('closed', !isOpenNow);
+  card.style.maxHeight = (CARD.hClosed + v * (openMaxH - CARD.hClosed)) + 'px';
+  cardBody.style.opacity = String(v);
+  cardBody.style.pointerEvents = v > 0.05 ? 'auto' : 'none';
+}
+
+function updateCardOpenness() {
+  if (manualOverride === null) {
+    openness = scrollDrivenOpenness();
+  } else {
+    openness += (manualOverride - openness) * EASE;
+    if (Math.abs(manualOverride - openness) < 0.002) openness = manualOverride;
+  }
+  applyOpenness(openness);
+}
+
+// ── Main card open/close (click pins; any scroll clears the pin) ──
+function toggleCard() {
+  manualOverride = openness > 0.5 ? 0 : 1;
+}
+function toggleSection(head) {
+  const body = head.nextElementSibling;
+  const icon = head.querySelector('.rot-x');
+  const closing = !body.classList.contains('collapsed');
+  body.classList.toggle('collapsed', closing);
+  icon.classList.toggle('closed', closing);
+}
+
+// Whole card opens when closed
+card.addEventListener('click', () => {
+  if (openness <= 0.5) toggleCard();
+});
+
+// Header row closes when open (stopPropagation prevents double-fire with card root)
+const cardHeader = document.getElementById('card-header');
+cardHeader.addEventListener('click', e => {
+  if (openness > 0.5) { e.stopPropagation(); toggleCard(); }
+});
+
+// Toggle button always toggles
+toggle.addEventListener('click', e => {
+  e.stopPropagation();
+  toggleCard();
+});
+
+// ════════════════════════════════════════════════════════
+//  PLACEHOLDER COLORS for empty image slots
+// ════════════════════════════════════════════════════════
+function randomiseSlots() {
+  page.querySelectorAll('.img-slot').forEach(el => {
+    if (el.style.backgroundImage) return;
+    const hh = Math.floor(Math.random() * 360);
+    el.style.backgroundColor = `hsl(${hh},${20 + Math.floor(Math.random() * 30)}%,${72 + Math.floor(Math.random() * 16)}%)`;
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  SLIDESHOWS — click left/right half to cycle
+// ════════════════════════════════════════════════════════
+let ssCursor = null;
+function initSlideshows() {
+  if (!ssCursor) { ssCursor = h('div', { id: 'ss-cursor' }); document.body.appendChild(ssCursor); }
+  const cursor = ssCursor;
+  page.querySelectorAll('.img-slot.ss[data-ss-id]').forEach(slot => {
+    const images = SS[slot.dataset.ssId];
+    if (!images) return;
+    const capEl = page.querySelector('[data-ss-cap="' + slot.dataset.ssId + '"]');
+    let idx = 0;
+    const flash = h('div', { class: 'ss-flash' });
+    slot.appendChild(flash);
+    slot.addEventListener('click', e => {
+      const right = (e.clientX - slot.getBoundingClientRect().left) > slot.offsetWidth / 2;
+      idx = (idx + (right ? 1 : -1) + images.length) % images.length;
+      slot.style.backgroundImage = bgUrl(images[idx].src);
+      if (capEl) capEl.textContent = images[idx].caption || '';
+      flash.className = 'ss-flash snap';
+      requestAnimationFrame(() => requestAnimationFrame(() => { flash.className = 'ss-flash fade'; }));
+    });
+    slot.addEventListener('mousemove', e => {
+      const right = (e.clientX - slot.getBoundingClientRect().left) > slot.offsetWidth / 2;
+      cursor.textContent = right ? 'Next' : 'Prev';
+      cursor.style.display = 'block';
+      cursor.style.left = e.clientX + 'px';
+      cursor.style.top = e.clientY + 'px';
+    });
+    slot.addEventListener('mouseleave', () => { cursor.style.display = 'none'; });
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  GALLERY — every image in page order (next card excluded)
+// ════════════════════════════════════════════════════════
+function galleryImages() {
+  const out = [];
+  (P && P.blocks || []).forEach(b => {
+    if (b.type === 'next' || !b.images) return;
+    b.images.forEach(im => { if (im && im.src) out.push({ src: im.src, caption: im.caption || '', w: im.w || 1600, h: im.h || 1200 }); });
+  });
+  return out;
+}
+let galleryLoaded = false;
+function setupGallery() {
+  window.GALLERY_IMAGES = galleryImages();
+  if (galleryLoaded) { if (window.galleryRewire) window.galleryRewire(); return; }
+  galleryLoaded = true;
+  document.body.appendChild(h('script', { src: '/gallery.js' }));
+}
+
+// ════════════════════════════════════════════════════════
+//  MOBILE — single column built from the same blocks
+// ════════════════════════════════════════════════════════
+function buildMobileProject() {
+  const mp = document.getElementById('mobile-project');
+  mp.innerHTML = '';
+  if (!P) { mp.appendChild(h('p', { class: 'mp-img-cap', style: { padding: '20px' }, text: 'This project doesn’t exist yet.' })); return; }
+  const makeImg = (im, fw, fh) => {
+    const img = h('div', { class: 'mp-img' });
+    img.style.aspectRatio = ratio(im, fw, fh);
+    if (im && im.src) img.style.backgroundImage = bgUrl(im.src);
+    return h('div', null, [img, im && im.caption ? h('p', { class: 'mp-img-cap', text: im.caption }) : null]);
+  };
+
+  const mpWidget = h('div', { id: 'mp-widget' });
+  const head = h('div', { id: 'mp-widget-header' });
+  head.innerHTML = '<div class="card-rule"></div><div class="mp-header"><span class="mp-h-name"></span><span class="mp-h-year"></span><span class="mp-h-client"></span><button class="h-toggle rot-x closed" id="mp-toggle">&#215;</button></div>';
+  head.querySelector('.mp-h-name').textContent = P.title || '';
+  head.querySelector('.mp-h-year').textContent = P.year || '';
+  head.querySelector('.mp-h-client').textContent = P.client || '';
+  mpWidget.appendChild(head);
+  const scroll = h('div', { id: 'mp-widget-scroll' });
+  const bodyClone = document.getElementById('card-body').cloneNode(true);
+  const descEl = bodyClone.querySelector('#card-desc');
+  if (descEl) descEl.classList.add('mp-card-desc');
+  bodyClone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  bodyClone.removeAttribute('id');
+  bodyClone.querySelectorAll('[style]').forEach(n => { n.style.removeProperty('width'); n.style.removeProperty('height'); });
+  bodyClone.querySelectorAll('.card-section-head').forEach(hd => hd.addEventListener('click', () => toggleSection(hd)));
+  scroll.appendChild(bodyClone);
+  mpWidget.appendChild(scroll);
+  mp.appendChild(mpWidget);
+
+  let mpOpen = false;
+  const btn = mpWidget.querySelector('#mp-toggle');
+  const tog = () => { mpOpen = !mpOpen; mpWidget.classList.toggle('open', mpOpen); btn.classList.toggle('closed', !mpOpen); if (!mpOpen) scroll.scrollTop = 0; };
+  mpWidget.addEventListener('click', () => { if (!mpOpen) tog(); });
+  head.addEventListener('click', e => { if (mpOpen) { e.stopPropagation(); tog(); } });
+  btn.addEventListener('click', e => { e.stopPropagation(); tog(); });
+
+  const imgs = h('div', { id: 'mp-images' });
+  let next = null;
+  (P.blocks || []).forEach(b => {
+    const ims = b.images || [];
+    if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(ims[0], 709, 906));
+    else if (b.type === 'full' || b.type === 'full-slideshow') imgs.appendChild(makeImg(ims[0], 1418, 906));
+    else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(im, 709, 906)));
+    else if (b.type === 'text') imgs.appendChild(h('div', { class: 'mp-text' }, paras(b.text)));
+    else if (b.type === 'video' && b.video && b.video.src) {
+      const v = h('video', { src: b.video.src, autoplay: '', loop: '', playsinline: '' }); v.muted = true;
+      imgs.appendChild(h('div', null, [v, b.video.caption ? h('p', { class: 'mp-img-cap', text: b.video.caption }) : null]));
+    }
+    else if (b.type === 'next') next = b;
+  });
+  mp.appendChild(imgs);
+
+  if (next) {
+    const t = (SITE.projects || {})[next.project] || {};
+    mp.appendChild(h('span', { class: 'mp-next-label', text: next.label || 'Next Project' }));
+    const bg = h('div', { class: 'mp-next-bg' });
+    if (next.img && next.img.src) bg.style.backgroundImage = bgUrl(next.img.src);
+    const c = h('div', { class: 'mp-next-card', onclick: () => go(cmsProjectUrl(next.project)) }, [
+      bg,
+      h('p', { class: 'mp-next-title', text: next.title || t.title || '' }),
+      h('div', { class: 'mp-next-meta' }, [h('span', { text: next.year || t.year || '' }), h('span', { text: next.client || t.client || '' })]),
+    ]);
+    if (next.dark) c.querySelectorAll('.mp-next-title, .mp-next-meta').forEach(n => (n.style.color = '#1a1a1a'));
+    mp.appendChild(c);
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  INIT + live preview from the editor
+// ════════════════════════════════════════════════════════
+const isMobile = window.matchMedia('(max-width:768px)').matches;
+
+function renderAll() {
+  renderCard();
+  if (isMobile) { buildMobileProject(); return; }
+  renderBlocks();
+  layout();
+  randomiseSlots();
+  initSlideshows();
+  setupGallery();
+}
+
+// The Case Study / Gallery pill is the only way into the gallery
+window.GALLERY_TOGGLE_MODE = true;
+renderAll();
+if (!isMobile) {
+  window.addEventListener('resize', layout);
+  tick();
+}
+
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data) return;
+  const d = e.data;
+  if (d.type === 'cms-project') {
+    if (d.site) window.SITE = d.site;
+    P = d.project;
+    renderAll();
+  } else if (d.type === 'cms-scroll') {
+    const el = page.querySelector('.blk[data-i="' + d.index + '"]');
+    if (!el) return;
+    targetY = clampScroll(el.offsetTop - 40);
+    el.classList.remove('fade');
+    el.classList.add('cms-flash');
+    setTimeout(() => el.classList.add('fade'), 600);
+    setTimeout(() => el.classList.remove('cms-flash', 'fade'), 1900);
+  }
+});
+if (window.parent !== window) window.parent.postMessage({ type: 'cms-ready', slug: SLUG }, location.origin);
+</script>
+<script>
+// ════════════════════════════════════════════════════════
+//  CASE STUDY / GALLERY PILL TOGGLE
+// ════════════════════════════════════════════════════════
+(function () {
+  const toggle  = document.getElementById('view-toggle');
+  const slider  = document.getElementById('vt-slider');
+  const lblCase = document.getElementById('vt-case');
+  const lblGal  = document.getElementById('vt-gallery');
+  let sliderReady = false;
+  let galleryOpen = false;
+
+  function positionSlider(animated, targetEl) {
+    const el = targetEl || toggle.querySelector('.vt-label.active');
+    if (!slider || !el) return;
+    const toggleRect = toggle.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    if (!animated) slider.style.transition = 'none';
+    slider.style.width     = elRect.width + 'px';
+    slider.style.transform = 'translateX(' + (elRect.left - toggleRect.left) + 'px)';
+    if (!animated) { slider.offsetHeight; slider.style.transition = ''; }
+  }
+
+  function setActive(el) {
+    lblCase.classList.toggle('active', el === lblCase);
+    lblGal.classList.toggle('active',  el === lblGal);
+    positionSlider(sliderReady);
+  }
+
+  function bgSrc(el) {
+    const m = (el.style.backgroundImage || '').match(/url\(["']?([^"')]+)["']?\)/);
+    return m ? m[1].replace(/^\.\//, '') : '';
+  }
+
+  // Which gallery image is closest to the middle of the screen right now?
+  function nearestImageIdx() {
+    const imgs = window.GALLERY_IMAGES || [];
+    const srcMap = {};
+    imgs.forEach((im, i) => { srcMap[im.src.replace(/^\.\//, '')] = i; });
+    const clipRect = clip.getBoundingClientRect();
+    const centerY = clipRect.top + clipRect.height / 2;
+    let best = 0, bestDist = Infinity;
+    document.querySelectorAll('#page .img-slot').forEach(el => {
+      const idx = srcMap[bgSrc(el)];
+      if (idx === undefined) return;
+      const r = el.getBoundingClientRect();
+      const d = Math.abs((r.top + r.bottom) / 2 - centerY);
+      if (d < bestDist) { bestDist = d; best = idx; }
+    });
+    return best;
+  }
+
+  // Land the page on a given gallery image (no glide — you arrive there)
+  function landOnImage(idx) {
+    const imgs = window.GALLERY_IMAGES || [];
+    const target = imgs[idx];
+    if (!target) return;
+    const want = target.src.replace(/^\.\//, '');
+    let el = null;
+    document.querySelectorAll('#page .img-slot').forEach(s => {
+      if (!el && bgSrc(s) === want) el = s;
+    });
+    if (!el) return;
+    const pageRect = page.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const offsetInPage = r.top - pageRect.top;
+    const desired = offsetInPage - (clip.offsetHeight - r.height) / 2;
+    targetY = currentY = clampScroll(desired);
+    page.style.transform = 'translateY(' + (-currentY) + 'px)';
+  }
+
+  function enterGallery() {
+    if (galleryOpen) return;
+    galleryOpen = true;
+    setActive(lblGal);
+    window.openGallery(nearestImageIdx());
+  }
+
+  function exitGallery() {
+    if (!galleryOpen) { setActive(lblCase); return; }
+    // closeGallery fires onGalleryClose below, which syncs the pill + landing
+    window.closeGallery();
+  }
+
+  // Gallery closed by any route (pill or the Close button): sync the pill
+  // back to Case Study and land the page on the image that was on screen.
+  window.onGalleryClose = function (idx) {
+    galleryOpen = false;
+    setActive(lblCase);
+    landOnImage(idx);
+  };
+
+  lblCase.addEventListener('click', exitGallery);
+  lblGal.addEventListener('click', enterGallery);
+
+  lblCase.addEventListener('mouseenter', () => positionSlider(true, lblCase));
+  lblGal.addEventListener('mouseenter',  () => positionSlider(true, lblGal));
+  toggle.addEventListener('mouseleave',  () => positionSlider(true));
+
+  window.addEventListener('resize', () => positionSlider(false));
+
+  positionSlider(false);
+  sliderReady = true;
+})();
+</script>
+<script>
+(function() {
+  const KEY = 'naman-party';
+  const BANNED = [[160, 220]];
+  let lastH = -1, _interval = null;
+  function nextPastel() {
+    let h;
+    do { h = Math.floor(Math.random() * 360); }
+    while (Math.abs(h - lastH) < 40 || BANNED.some(([a,b]) => h >= a && h <= b));
+    lastH = h;
+    return `hsl(${h},${35 + Math.floor(Math.random() * 20)}%,${62 + Math.floor(Math.random() * 10)}%)`;
+  }
+  function setParty(on) {
+    document.body.classList.toggle('party', on);
+    localStorage.setItem(KEY, on ? '1' : '0');
+    if (on) {
+      const applyColor = () => { const c = nextPastel(); ['bl','br','nav','footer'].forEach(id => { const el = document.getElementById(id); if (el) el.style.backgroundColor = c; }); };
+      applyColor();
+      _interval = setInterval(applyColor, 2000);
+    } else {
+      clearInterval(_interval); _interval = null;
+      ['bl','br','nav','footer'].forEach(id => { const el = document.getElementById(id); if (el) el.style.backgroundColor = ''; });
+    }
+  }
+  if (localStorage.getItem(KEY) === '1') { setParty(true); }
+  document.getElementById('party-toggle').addEventListener('click', () => setParty(!document.body.classList.contains('party')));
+})();
+</script>
+<script>
+window.STATUS_HINTS = [
+  { selector: '#party-toggle', label: 'Party Mode', animate: true }
+];
+</script>
+<script>
+(function() {
+  const gc = document.getElementById('glass-cursor');
+  document.addEventListener('mousemove', function(e) {
+    gc.style.left = e.clientX + 'px';
+    gc.style.top  = e.clientY + 'px';
+    // Yield to the slideshow's Prev/Next pill instead of sitting underneath it —
+    // the dot morphs away while the pill morphs in, same handoff as elsewhere.
+    const overSlideshow = e.target.closest && e.target.closest('.img-slot.ss');
+    gc.classList.toggle('visible', !overSlideshow);
+  });
+  document.addEventListener('mouseleave', function() { gc.classList.remove('visible'); });
+})();
+</script>
+<script src="/status.js"></script>
+<script src="/page-transition.js"></script>
+</body>
+</html>

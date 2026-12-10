@@ -535,6 +535,7 @@
     wireUp();
   }
 
+  window.galleryRewire = wireUp;
   window.openGallery  = open;
   window.closeGallery = close;
 
