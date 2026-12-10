@@ -253,7 +253,7 @@ select.box { appearance: none; -webkit-appearance: none; background: #fff url("d
 <header id="top">
   <div class="brand">Naman Nanda <span class="muted">Editor</span></div>
   <div id="tabs">
-    <button data-tab="projects">Projects</button>
+    <button data-tab="projects">Case Studies</button>
     <button data-tab="pv">Project view</button>
     <button data-tab="work">Product view</button>
     <button data-tab="home">Home</button>
@@ -721,7 +721,7 @@ function projectThumb(p) {
 function renderProjects(main) {
   if (!site.projects[ui.slug]) ui.slug = site.projectOrder[0] || null;
 
-  const side = el('aside', { id: 'side', class: 'col' }, el('div', { class: 'side-title' }, 'Projects'));
+  const side = el('aside', { id: 'side', class: 'col' }, el('div', { class: 'side-title' }, 'Case Studies'));
   const list = el('div');
   site.projectOrder.forEach(slug => {
     const p = site.projects[slug];
@@ -732,12 +732,12 @@ function renderProjects(main) {
   });
   sortable(list, { item: '.proj', axis: 'y', onEnd: (a, b) => { moveItem(site.projectOrder, a, b); changed(); render(); } });
   side.appendChild(list);
-  side.appendChild(el('button', { class: 'pill add-proj', onclick: newProject }, '+ New project'));
+  side.appendChild(el('button', { class: 'pill add-proj', onclick: newProject }, '+ New case study'));
   main.appendChild(side);
 
   const ed = el('section', { id: 'editor', class: 'col' });
   main.appendChild(ed);
-  if (!ui.slug) { ed.appendChild(el('div', { class: 'empty-state' }, 'No projects yet.', el('br'), 'Click “New project” to start one.')); return; }
+  if (!ui.slug) { ed.appendChild(el('div', { class: 'empty-state' }, 'No case studies yet.', el('br'), 'Click “New case study” to start one.')); return; }
   const p = site.projects[ui.slug];
 
   // Hide from the site (kept in the editor, not deleted)
@@ -780,7 +780,7 @@ function renderProjects(main) {
 
   // Info card
   ed.appendChild(el('h2', null, 'Info card', el('span', { class: 'grow' })));
-  ed.appendChild(el('p', { class: 'hint' }, 'The glass card in the top right of the project page.'));
+  ed.appendChild(el('p', { class: 'hint' }, 'The glass card in the top right of the case study page.'));
   ed.appendChild(el('label', { class: 'field' }, el('span', null, 'Description — leave a blank line between paragraphs'),
     autoGrow(el('textarea', { class: 'box', rows: 6, value: (p.description || []).join('\n\n'), oninput: e => { p.description = e.target.value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean); changed(); } }))));
   ed.appendChild(el('div', { class: 'field' }, el('span', null, 'Credits'), rowsEditor(p.credits = p.credits || [], ['Name', 'Role'])));
@@ -795,7 +795,7 @@ function renderProjects(main) {
   ed.appendChild(el('div', { class: 'field' }, el('span', null, 'You might also like'), alBody));
 
   ed.appendChild(el('h2', null, el('span', { class: 'grow' })));
-  ed.appendChild(el('button', { class: 'pill danger', onclick: deleteProject }, 'Delete this project'));
+  ed.appendChild(el('button', { class: 'pill danger', onclick: deleteProject }, 'Delete this case study'));
 
   main.appendChild(previewPane('/p/' + encodeURIComponent(ui.slug) + '?draft=1', 'Preview — draft, as it looks on a laptop'));
 }
@@ -893,7 +893,7 @@ function blockCard(p, b, i) {
   }
   if (b.type === 'next') {
     const t = site.projects[b.project];
-    body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Links to'), projectSelect(b.project, v => { b.project = v; rerender(); }, '— Pick a project —')));
+    body.appendChild(el('label', { class: 'field', style: 'margin:0' }, el('span', null, 'Links to'), projectSelect(b.project, v => { b.project = v; rerender(); }, '— Pick a case study —')));
     if (t) {
       // The card belongs to the linked project: set it once, it shows wherever that project is "Next"
       const c = t.card = t.card || { img: { src: '' }, dark: false };
@@ -1000,7 +1000,7 @@ async function newProject() {
   const slug = uniqueSlug('new-project');
   const other = site.projectOrder[0] || '';
   site.projects[slug] = {
-    title: 'New project', year: String(new Date().getFullYear()), client: '',
+    title: 'New case study', year: String(new Date().getFullYear()), client: '',
     description: [], credits: [], awards: [], alsoLike: { project: other, img: '' },
     blocks: [Object.assign(newBlock('single'), { space: 56 })],
   };
@@ -1014,7 +1014,7 @@ async function newProject() {
 }
 async function deleteProject() {
   const p = site.projects[ui.slug];
-  const ok = await modal('Delete “' + (p.title || ui.slug) + '”? It’s also removed from Project view, and Work-page products that link to it will stop linking. (You can still Discard changes before publishing.)', [['Cancel', false], ['Delete project', true, 'danger']]);
+  const ok = await modal('Delete “' + (p.title || ui.slug) + '”? It’s also removed from Project view, and Work-page products that link to it will stop linking. (You can still Discard changes before publishing.)', [['Cancel', false], ['Delete case study', true, 'danger']]);
   if (!ok) return;
   const gone = ui.slug;
   delete site.projects[gone];
@@ -1032,7 +1032,7 @@ function renderWork(main) {
   const ed = el('section', { id: 'editor', class: 'col wide' });
   main.appendChild(ed);
   ed.appendChild(el('h2', null, 'Product view', el('span', { class: 'grow' }), el('span', null, site.products.length + ' products')));
-  ed.appendChild(el('p', { class: 'hint' }, 'This is the grid on the Work page, in the same order. Drag a product to move it. Use the dropdown to choose which project page it opens — or mark it Confidential.'));
+  ed.appendChild(el('p', { class: 'hint' }, 'This is the grid on the Work page, in the same order. Drag a product to move it. Use the dropdown to choose which case study it opens — or mark it Confidential.'));
   const grid = el('div', { class: 'pgrid', style: 'grid-template-columns:repeat(6,minmax(0,1fr))' });
   site.products.forEach((p, i) => {
     const sel = projectSelect(p.project, v => { p.project = v; changed(); c.classList.toggle('link-none', !v); }, 'No page', [['confidential', 'Confidential']]);
@@ -1062,7 +1062,7 @@ function renderProjectView(main) {
   const ed = el('section', { id: 'editor', class: 'col wide' });
   main.appendChild(ed);
   ed.appendChild(el('h2', null, 'Project view', el('span', { class: 'grow' }), el('span', null, (site.featured || []).length + ' images')));
-  ed.appendChild(el('p', { class: 'hint' }, 'The Project view on the Work page, laid out on 12 columns. Drag an image to move it — it snaps to the columns. Click one to change its width, shape and alignment. Drop on the empty bottom row to start a new row. Every image here has its own project page.'));
+  ed.appendChild(el('p', { class: 'hint' }, 'The Project view on the Work page, laid out on 12 columns. Drag an image to move it — it snaps to the columns. Click one to change its width, shape and alignment. Drop on the empty bottom row to start a new row. Every image here has its own case study.'));
   ed.appendChild(layoutBoard());
   main.appendChild(previewPane('/products.html?draft=1', 'Preview — Project view draft'));
 }
@@ -1157,14 +1157,14 @@ function pvInspector(feat, f) {
       el('div', { class: 'row' },
         el('label', { class: 'field' }, el('span', null, 'Year'), el('input', { class: 'box', value: f.year || '', oninput: e => { f.year = e.target.value; changed(); } })),
         el('label', { class: 'field' }, el('span', null, 'Client'), el('input', { class: 'box', value: f.client || '', oninput: e => { f.client = e.target.value; changed(); } }))),
-      el('label', { class: 'field' }, el('span', null, 'Opens project page'), projectSelect(f.project, v => { f.project = v; changed(); }, 'No page')),
+      el('label', { class: 'field' }, el('span', null, 'Opens case study'), projectSelect(f.project, v => { f.project = v; changed(); }, 'No page')),
       el('div', { class: 'pvb-ctl' }, el('span', null, 'Width'), seg([2, 3, 4, 5, 6].map(n => [n, n + ' col']), f.w, setW)),
       el('div', { class: 'pvb-ctl' }, el('span', null, 'Shape'), seg([['v', 'Vertical'], ['h', 'Horizontal'], ['sq', 'Square']], f.shape, v => { f.shape = v; redo(); })),
       el('div', { class: 'pvb-ctl' }, el('span', null, 'Align in row'), seg([['top', 'Top'], ['bottom', 'Bottom']], f.align, v => { f.align = v; redo(); })),
       el('button', { class: 'pill danger', style: 'align-self:flex-start;margin-top:6px', onclick: async () => {
         const page = f.project && site.projects[f.project];
-        const opts = page ? [['Cancel', false], ['Remove, keep its page', 'keep'], ['Remove and delete its page', 'both', 'danger']] : [['Cancel', false], ['Remove', 'keep', 'danger']];
-        const ans = await modal('Remove “' + (f.name || 'this image') + '” from the Project view?' + (page ? ' Its project page “' + (page.title || f.project) + '” can stay or be deleted too.' : ''), opts);
+        const opts = page ? [['Cancel', false], ['Remove, keep its case study', 'keep'], ['Remove and delete its case study', 'both', 'danger']] : [['Cancel', false], ['Remove', 'keep', 'danger']];
+        const ans = await modal('Remove “' + (f.name || 'this image') + '” from the Project view?' + (page ? ' Its case study “' + (page.title || f.project) + '” can stay or be deleted too.' : ''), opts);
         if (!ans) return;
         feat.splice(feat.indexOf(f), 1);
         if (ans === 'both') { const gone = f.project; delete site.projects[gone]; site.projectOrder = site.projectOrder.filter(x => x !== gone); const fix = o => { if (o && o.project === gone) o.project = ''; }; site.products.forEach(fix); feat.forEach(fix); Object.values(site.projects).forEach(q => { fix(q.alsoLike); (q.blocks || []).forEach(b => b.type === 'next' && fix(b)); }); if (ui.slug === gone) ui.slug = site.projectOrder[0] || null; }
@@ -1264,7 +1264,7 @@ function renderAbout(main) {
     // and a Project view spot for every project page
     const r = syncProjectsAndView(); site.pvSynced = 1;
     changed();
-    if (r.made || r.added) setTimeout(() => toast((r.made ? r.made + ' blank project page' + (r.made > 1 ? 's' : '') + ' made' : '') + (r.made && r.added ? ', ' : '') + (r.added ? r.added + ' project' + (r.added > 1 ? 's' : '') + ' added to Project view' : '') + ' — Publish when ready'), 600);
+    if (r.made || r.added) setTimeout(() => toast((r.made ? r.made + ' blank case stud' + (r.made > 1 ? 'ies' : 'y') + ' made' : '') + (r.made && r.added ? ', ' : '') + (r.added ? r.added + ' case stud' + (r.added > 1 ? 'ies' : 'y') + ' added to Project view' : '') + ' — Publish when ready'), 600);
   }
   if (['projects', 'pv', 'work', 'home', 'about'].includes(tab)) ui.tab = tab;
   ui.slug = slug && site.projects[decodeURIComponent(slug)] ? decodeURIComponent(slug) : site.projectOrder[0];
