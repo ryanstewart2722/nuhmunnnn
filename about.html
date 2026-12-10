@@ -317,9 +317,27 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 #drag-ghost.over-stage { font-size: 64px; }
 
 @media (max-width: 760px) {
-  /* Card reaches down to 20px above the toolbar — the same gap as everywhere else
-     (20px top + 20px gap + 20px toolbar + 20px bottom) */
-  #about-card { max-height: calc(100% - 80px); }
+  /* Same glass card as the case-study pages on phones: white glass, 10px in from the
+     white area, same type sizes; reaches down to 10px above the toolbar */
+  #about-card {
+    top: 10px; left: 10px; right: 10px; width: auto; max-width: none;
+    max-height: calc(100% - 60px);
+    background: rgba(255,255,255,0.62);
+    backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 0.5px solid rgba(255,255,255,0.7);
+    box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06);
+  }
+  #about-scroll { padding: 12px 16px 16px; }
+  .sec-head { padding: 4px 0 6px; }
+  .sec-tog { display: inline-block; font-size: 0; transition: transform 0.3s ease; }
+  .sec-tog::after { content: '\00d7'; font-size: 12px; } /* same × / + as the case-study card */
+  .sec:not(.open) .sec-tog { transform: rotate(45deg); }
+  .bio { line-height: 1.55; }
+  #sec-about .sec-pad { padding-top: 20px; }
+  .rows { line-height: 1.7; }
+  #recent-colors { display: none; }         /* no recent colours on phones */
+  #glass-cursor { display: none !important; } /* no cursor on a touch screen */
+  #status-bar { left: auto; right: 70px; transform: none; } /* clear of the copyright */
   /* The hint sits above the toolbar, and only shows once the card is folded away
      (otherwise it's under the card, and the card's blur smears it) */
   #prompt { top: auto; bottom: 52px; }
@@ -634,6 +652,7 @@ function colorAtT(t) {
 function renderColor() {
   currentDot.style.background = `rgb(${currentColor.join(',')})`;
   barCursor.style.left = (barT * 100) + '%';
+  if (typeof showHex === 'function') showHex();
 }
 function renderRecent() {
   recentWrap.innerHTML = '';
@@ -651,6 +670,10 @@ function addRecentColor(c) {
   recentColors.length = 4;
   renderRecent();
 }
+const PHONE = window.matchMedia('(max-width: 760px)').matches;
+const hexOf = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+// Phones: the footer shows the current colour's hex code (it follows the slider)
+function showHex() { if (PHONE) { const b = document.getElementById('status-bar'); if (b) { b.textContent = hexOf(currentColor); b.style.animation = ''; } } }
 function pickFromBar(clientX) {
   const r = barWrap.getBoundingClientRect();
   barT = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
@@ -772,6 +795,48 @@ window.addEventListener('mouseup', () => {
   if (drawing) addRecentColor(currentColor);
   drawing = false;
 });
+
+// ════════════════════════════════════════════════════════
+//  TOUCH — a finger works like the mouse on desktop: drag to draw, slide along
+//  the colour bar, drag/rotate/scale emojis. (The card, the emoji list and the
+//  toolbar buttons keep their normal touch behaviour — scrolling and tapping.)
+// ════════════════════════════════════════════════════════
+(function () {
+  const NATIVE = '#about-card, #emoji-panel, #toolbar';
+  let tTarget = null, tStart = null, tMoved = false;
+  const fire = (type, el, t) => el.dispatchEvent(new MouseEvent(type, {
+    bubbles: true, cancelable: true, view: window, button: 0, buttons: type === 'mouseup' ? 0 : 1,
+    clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY,
+  }));
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { if (tTarget) { fire('mouseup', tTarget, e.changedTouches[0]); tTarget = null; } return; }
+    const el = e.target;
+    if (!el.closest || !el.closest('#clip') || (el.closest(NATIVE) && !el.closest('#bar-wrap'))) return;
+    e.preventDefault(); // no page scroll, no delayed fake click
+    const t = e.touches[0];
+    tTarget = el; tStart = { x: t.clientX, y: t.clientY }; tMoved = false;
+    fire('mousedown', el, t);
+  }, { passive: false });
+  document.addEventListener('touchmove', e => {
+    if (!tTarget) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - tStart.x, t.clientY - tStart.y) > 6) tMoved = true;
+    fire('mousemove', tTarget, t);
+    showHex();
+  }, { passive: false });
+  const end = e => {
+    if (!tTarget) return;
+    const t = e.changedTouches[0], el = tTarget;
+    tTarget = null;
+    fire('mouseup', el, t);
+    if (!tMoved) fire('click', el, t);
+    showHex();
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+})();
+showHex();
 
 // ════════════════════════════════════════════════════════
 //  EMOJI DATA
@@ -1578,9 +1643,18 @@ document.addEventListener('mouseup', e => {
   dragGhost.style.display = 'none';
   const cr = clip.getBoundingClientRect();
   if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) {
-    const freeW = cr.width - card.offsetWidth - 40;
     saveEmojiUndo();
-    placeEmoji(char, freeW / 2 + (Math.random() - 0.5) * 60, cr.height * 0.4 + (Math.random() - 0.5) * 60);
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      // Phones: middle of the open space between the card and the panel/toolbar
+      const top = card.getBoundingClientRect().bottom - cr.top;
+      const panel = document.querySelector('.panel.open') || document.getElementById('toolbar');
+      const bottom = panel.getBoundingClientRect().top - cr.top;
+      const y = bottom - top > 80 ? (top + bottom) / 2 : cr.height / 2;
+      placeEmoji(char, cr.width / 2 + (Math.random() - 0.5) * 40, y + (Math.random() - 0.5) * 30);
+    } else {
+      const freeW = cr.width - card.offsetWidth - 40;
+      placeEmoji(char, freeW / 2 + (Math.random() - 0.5) * 60, cr.height * 0.4 + (Math.random() - 0.5) * 60);
+    }
     bumpFreq(char);
   } else if (!overUI(e.clientX, e.clientY)) {
     saveEmojiUndo();
