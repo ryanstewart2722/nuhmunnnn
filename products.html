@@ -47,7 +47,7 @@ body {
 /* Party mode */
 @keyframes hue-cycle { 0% { color: hsl(0,42%,67%); } 44% { color: hsl(158,42%,67%); } 55% { color: hsl(222,42%,67%); } 100% { color: hsl(360,42%,67%); } }
 #nav-center:hover { animation: hue-cycle 1.5s linear infinite; opacity: 1 !important; }
-#party-toggle { background: none; border: none; padding: 0; cursor: pointer; color: #1a1a1a; opacity: 0.45; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); line-height: 0; }
+#party-toggle { background: none; border: none; padding: 0; cursor: pointer !important; color: #1a1a1a; opacity: 0.45; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); line-height: 0; }
 #party-toggle:hover { animation: hue-cycle 1.5s linear infinite; opacity: 1; }
 body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1; }
 
@@ -60,7 +60,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   padding: 0 15px; background: #D9D9D9; z-index: 200; cursor: auto;
   transition: background-color 1.2s ease;
 }
-#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; }
+#nav a { font-family: 'ABCDiatype', Arial, sans-serif; font-size: 12px; color: #1a1a1a; text-decoration: none; cursor: pointer !important; }
 #nav a:hover { opacity: 0.5; }
 #nav-center {
   position: absolute; left: 50%; transform: translateX(-50%);
@@ -94,10 +94,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 }
 #canvas.instant { transition: none; }
 
-/* In overview (cat) mode: all title cards visible, year hidden */
-#canvas.cat-view .card-rule,
-#canvas.cat-view .card-meta  { opacity: 1; }
-#canvas.cat-view .card-meta .m-year { display: none; }
+/* In overview (cat) mode, year is hidden — everything else (name, client, rule)
+   is always visible in every mode, same as the product image, so no override
+   is needed for them here. m-year stays in the flex layout at all times (never
+   display:none) — its box is always reserved at full size, only its opacity
+   toggles, so nothing else on the row ever shifts when it appears/disappears. */
+#canvas.cat-view .card-meta .m-year,
+#canvas.cat-view .card.focused .card-meta .m-year { opacity: 0; }
 #canvas.cat-view .card-link  { display: none !important; }
 
 .card {
@@ -131,7 +134,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   transform-origin: 0 0;
 }
 
-/* Meta text */
+/* Meta text
+   Long product/brand names can truncate with "…" in the catalogue grid — this is
+   intentional for now, not a bug, but it's a close margin (some names sit right at
+   the edge of fitting). If longer titles need more room later, adjust one of:
+   - font-size below (smaller text = more characters fit)
+   - .m-year's margin-right (less gap = more room for .m-name)
+   - COLS/GAP in the JS constants further down (wider cards = more room overall) */
 .card-meta {
   position: absolute;
   left: 0;
@@ -142,64 +151,98 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   padding-top: 5px;
   background: transparent;
   transform-origin: 0 0;
+  user-select: none; -webkit-user-select: none;
 }
 .card-meta .m-name   { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .card-meta .m-year   { flex: 0 0 auto; margin-right: 14px; }
 .card-meta .m-client { flex: 0 0 auto; }
 
-/* Gallery: only focused card shows rule + meta */
-#canvas .card-rule {
-  opacity: 0;
-  transition: opacity 0.2s ease, transform 0.55s cubic-bezier(0.25,0.46,0.45,0.94);
-}
+/* .card-rule, .m-name, and .m-client are always visible in catalogue overview
+   (see .cat-view rules above) and move/scale continuously via the same
+   counter-scale transform the image already uses (set in JS, applyPos()) — no
+   enter/exit animation of their own there. But in the zoomed-in single-object
+   view, only the focused card's title/rule should show — everything else fades
+   out, since other cards' titles were still readable in the periphery instead
+   of disappearing along with their (mostly off-screen) card.
+   m-year is the one exception even within the focused card — hidden in
+   catalogue view, visible in focus view — but since its box is always reserved
+   (never display:none), a plain opacity fade is all it needs; it isn't growing
+   from an edge, just appearing in a slot that already exists. */
 #canvas .card-meta {
-  opacity: 0;
-  transition: opacity 0.2s ease, transform 0.55s cubic-bezier(0.25,0.46,0.45,0.94);
+  /* width and transform must animate on the exact same timeline — applyPos() sets
+     both together (width instantly, transform via this transition previously),
+     and any mismatch between them causes a brief window where the rendered box
+     is smaller than its final size, triggering text-overflow:ellipsis truncation
+     that wasn't really needed. Transitioning width too keeps them in lockstep. */
+  transition: width 0.55s cubic-bezier(0.25,0.46,0.45,0.94), transform 0.55s cubic-bezier(0.25,0.46,0.45,0.94);
 }
-#canvas .card.focused .card-rule,
-#canvas .card.focused .card-meta {
+#canvas .card-meta .m-year {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+#canvas .card.focused .card-meta .m-year {
+  opacity: 1;
+}
+/* Zoomed-in single-object view: only the focused card's title/rule show. */
+#canvas:not(.cat-view) .card-rule,
+#canvas:not(.cat-view) .card-meta {
+  opacity: 0;
+  transition: opacity 0.3s ease; /* placeholder — tune live */
+}
+#canvas:not(.cat-view) .card.focused .card-rule,
+#canvas:not(.cat-view) .card.focused .card-meta {
   opacity: 1;
 }
 #canvas.instant .card-rule,
-#canvas.instant .card-meta { transition: none !important; }
+#canvas.instant .card-meta,
+#canvas.instant .card-meta .m-year { transition: none !important; }
 
 /* Cursors */
 body, body * { cursor: none !important; }
 #view-toggle, #view-toggle * { cursor: pointer !important; }
+/* ── Morphing glass cursor — dot that smoothly grows into a text pill ── */
 #glass-cursor {
   position: fixed; pointer-events: none; z-index: 9990;
-  width: 12px; height: 12px; border-radius: 50%;
+  box-sizing: border-box;
+  top: 0; left: 0;
+  width: 12px; height: 12px;
+  border-radius: 100px;
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  transform: translate(-50%,-50%);
-  display: none;
-}
-#cursor-wrap {
-  position: absolute; pointer-events: none; z-index: 999;
-  transform: translate(-50%,-50%); display: none;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; white-space: nowrap;
+  padding: 0;
   font-family: 'ABCDiatype', Arial, sans-serif;
   font-size: 12px; line-height: 1; color: rgba(0,0,0,0.75);
-  background: rgba(236,236,236,0.72);
-  border: 1px solid #d1d1d1;
-  border-radius: 100px;
-  padding: 5px 11px;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  white-space: nowrap;
+  opacity: 0; transform: translate(-50%,-50%) scale(0.4);
   user-select: none; -webkit-user-select: none;
+  transition: width 0.2s cubic-bezier(0.4,0,0.2,1),
+              height 0.2s cubic-bezier(0.4,0,0.2,1),
+              padding 0.2s cubic-bezier(0.4,0,0.2,1),
+              opacity 0.14s ease,
+              transform 0.2s cubic-bezier(0.4,0,0.2,1);
 }
-#cursor-wrap.confidential { color: rgba(0,0,0,0.45); }
+#glass-cursor.visible { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+#glass-cursor .gc-label {
+  opacity: 0; transform: translateY(2px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+#glass-cursor.has-label .gc-label { opacity: 1; transform: translateY(0); transition-delay: 0.14s; }
+#glass-cursor .gc-label.confidential { color: rgba(0,0,0,0.45); }
 /* ── "View" cursor for catalogue ── */
 #cat-cursor {
   position: absolute; pointer-events: none; z-index: 9999;
-  transform: translate(-50%, -50%); display: none;
+  transform: translate(-50%, -50%);
   font-family: 'ABCDiatype', Arial, sans-serif; font-size: 35px;
   color: #fff; mix-blend-mode: exclusion;
   white-space: nowrap; line-height: 1;
   user-select: none; -webkit-user-select: none;
-  transition: transform 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.25,0.46,0.45,0.94), opacity 0.16s ease;
 }
+#cat-cursor.visible { opacity: 1; }
+#cat-cursor.arrow-mode { font-size: 26px; } /* placeholder — arrow glyph reads bigger than +/x at equal font-size, tune live */
 
 /* ── Gallery | Catalogue tab toggle ── */
 
@@ -209,39 +252,64 @@ body, body * { cursor: none !important; }
 /* ── View toggle (fixed top-left, aligned to grid margin) ── */
 #view-toggle {
   position: fixed;
-  left: calc(15px + 1.7vw); top: 50px;
-  display: flex; align-items: center; gap: 7px;
+  /* 20px in from the white area's edges — same margin as the project pages'
+     glass card (white area starts 15px from left, 28px from top) */
+  left: 35px; top: 48px;
+  display: flex; align-items: center; gap: 0;
   background: rgba(236,236,236,0.6);
   border: 1px solid #d1d1d1;
   border-radius: 100px;
-  padding: 4px 10px;
+  padding: 4px 5px;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
   z-index: 500;
   cursor: pointer;
   user-select: none; -webkit-user-select: none;
 }
+#vt-slider {
+  position: absolute;
+  top: 4px; bottom: 4px; left: 0;
+  background: rgba(236,236,236,0.6);
+  border: 1px solid #d1d1d1;
+  border-radius: 100px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: transform 0.3s, width 0.3s;
+  pointer-events: none;
+  z-index: 0;
+}
 .vt-label {
   font-family: 'ABCDiatype', Arial, sans-serif;
-  font-size: 12px; color: rgba(0,0,0,0.45);
+  font-size: 12px; line-height: 1; color: rgba(0,0,0,0.45);
   cursor: pointer;
   transition: color 0.15s ease;
   white-space: nowrap;
+  position: relative;
+  z-index: 1;
+  height: 23px;
+  display: flex; align-items: center;
+  padding: 0 11px;
 }
 .vt-label.active { color: #000; }
-.vt-label:hover  { opacity: 0.7; }
+.vt-label:hover  { color: #000; }
+#view-toggle:hover .vt-label         { color: rgba(0,0,0,0.45); }
+#view-toggle:hover .vt-label:hover   { color: #000; }
 
 /* ── Project view overlay ── */
 #pv-overlay {
   position: absolute; inset: 0;
   background: #fff;
-  display: none;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
   overflow-y: scroll; overflow-x: hidden;
   scrollbar-width: none; -ms-overflow-style: none;
   z-index: 400; cursor: auto;
 }
 #pv-overlay::-webkit-scrollbar { display: none; }
-#pv-overlay.visible { display: block; }
+#pv-overlay.visible { opacity: 1; pointer-events: auto; }
 #pv-grid {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
@@ -309,7 +377,7 @@ body, body * { cursor: none !important; }
   /* #bl and #br stay visible on all screen sizes */
 
   #nav a, #nav-center { cursor: auto; }
-  #clip, #cursor-wrap, #cursor-dot { display: none !important; }
+  #clip, #cursor-dot, #glass-cursor { display: none !important; }
 
   #mobile-layout {
     display: block;
@@ -369,56 +437,99 @@ body, body * { cursor: none !important; }
   <div id="pv-overlay">
     <div id="pv-grid"></div>
   </div>
+  <!-- Bottom-edge blur — always visible in the Product catalogue + Project view, hidden in the zoomed-in object view -->
+  <div id="scroll-blur" style="
+    position:absolute;bottom:0;left:0;right:0;height:180px;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
+    mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
+    opacity:0.6;pointer-events:none;z-index:450;
+    transition:opacity 0.3s ease;
+  "></div>
 </div>
 <div id="mobile-layout"></div>
 <div id="view-toggle">
+  <span id="vt-slider"></span>
   <span class="vt-label"        id="vt-project">Project</span>
-  <span class="vt-label active" id="vt-product">Product</span>
+  <span class="vt-label active" id="vt-product">Object</span>
 </div>
 <div id="footer">
   <span id="status-bar"></span>
   <button id="party-toggle" title="Party Mode"><svg width="51" height="30" viewBox="0 0 51 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M39.0565 20H38.3481C39.4399 18.3361 39.9873 16.6694 39.9873 15C39.9873 14.3472 39.9082 13.7 39.7502 13.0583C39.6272 12.5389 39.4516 12.0389 39.2292 11.5611C39.0857 11.25 38.793 10.7278 38.3452 10H39.0535C39.7414 10.8694 40.2478 11.7444 40.5785 12.6222C40.8595 13.3778 41 14.1694 41 14.9944C41 15.9306 40.8097 16.8361 40.4322 17.7111C40.0546 18.5861 39.595 19.3472 39.0535 20H39.0565ZM34.2825 12.4611C34.6835 12.4611 35.0787 12.5611 35.4679 12.7583C35.8572 12.9556 36.1558 13.2389 36.3724 13.6056C36.589 13.9722 36.6973 14.3556 36.6973 14.75C36.6973 15.3861 36.4602 15.925 35.989 16.3722C35.5177 16.8194 34.9499 17.0444 34.2825 17.0444C33.6151 17.0444 33.0444 16.8194 32.5731 16.3722C32.1019 15.925 31.8648 15.3833 31.8648 14.75C31.8648 14.35 31.9731 13.9694 32.1897 13.6028C32.4063 13.2361 32.7078 12.9556 33.0941 12.7583C33.4805 12.5611 33.8786 12.4611 34.2825 12.4611ZM29.491 12.8306L29.2393 11.4056V10.1306H30.3632V11.4056L30.0998 12.8306H29.491ZM22.0183 14.9889H22.6886C22.6886 15.9667 23.1335 16.7 24.0262 17.1833C24.4712 17.4306 24.919 17.5528 25.3639 17.5528C25.8088 17.5528 26.2566 17.4306 26.7015 17.1833C27.5972 16.6944 28.045 15.9611 28.045 14.9889H28.7153C28.7153 16.2111 28.1563 17.125 27.0381 17.7361C26.4791 18.0417 25.923 18.1944 25.3668 18.1944C24.8107 18.1944 24.2516 18.0417 23.6955 17.7361C22.5803 17.125 22.0242 16.2111 22.0242 14.9889H22.0183ZM20.587 12.8306L20.3353 11.4056V10.1306H21.4593V11.4056L21.1958 12.8306H20.587ZM16.4541 12.4611C16.8551 12.4611 17.2502 12.5611 17.6395 12.7583C18.0259 12.9556 18.3274 13.2389 18.544 13.6056C18.7606 13.9722 18.8688 14.3556 18.8688 14.75C18.8688 15.3861 18.6318 15.925 18.1605 16.3722C17.6893 16.8194 17.1214 17.0444 16.4541 17.0444C15.7867 17.0444 15.2159 16.8194 14.7447 16.3722C14.2734 15.925 14.0364 15.3833 14.0364 14.75C14.0364 14.35 14.1447 13.9694 14.3612 13.6028C14.5778 13.2361 14.8793 12.9556 15.2657 12.7583C15.6521 12.5611 16.0501 12.4611 16.4541 12.4611ZM11.9465 20C11.402 19.3472 10.9425 18.5861 10.5649 17.7111C10.1873 16.8361 10 15.9306 10 14.9944C10 14.1694 10.1405 13.3778 10.4215 12.6222C10.7522 11.7444 11.2586 10.8694 11.9465 10H12.6548C12.2128 10.7222 11.9201 11.2361 11.7767 11.5444C11.5542 12.0222 11.3786 12.5222 11.2498 13.0417C11.0918 13.6917 11.0127 14.3417 11.0127 14.9972C11.0127 16.6667 11.5601 18.3333 12.6519 19.9972H11.9435L11.9465 20Z" fill="currentColor"/></svg></button>
 </div>
-<div id="cursor-wrap">×</div>
 <div id="cursor-dot"></div>
 <div id="cat-cursor">+</div>
-<div id="glass-cursor"></div>
+<div id="glass-cursor"><span class="gc-label"></span></div>
+<span id="gc-measure" style="position:fixed;visibility:hidden;white-space:nowrap;font-family:'ABCDiatype',Arial,sans-serif;font-size:12px;"></span>
 
 <script>
-const COLS=6, ROWS=5, GAP=30, VGAP=8, IMG_RATIO=1.341, META_H=20, CAT_TOP_PAD=22, CAT_BOT_PAD=60;
+const COLS=6, ROWS=8, GAP=30, VGAP=8, IMG_RATIO=2980/2160, META_H=20, CAT_TOP_PAD=22, CAT_BOT_PAD=60;
 
-// Full 25-card explicit list — 5 confidential images interspersed, no adjacent duplicates
+// Full object list — 47 real products (31 standard + 16 confidential) from
+// images/Objects/. Confidential items are interspersed; no two cards with the
+// same visible client label sit directly adjacent. Grid is ROWS×COLS with the
+// final slot left empty (47 items in 48 cells).
+// Confidential naming: "Confidential_Object.png" shows the object name with
+// client "Confidential"; "Client_Confidential.png" shows name "Confidential"
+// with the client visible. Years are random 2020–2025 placeholders.
+// hoverImg (optional): second image shown while hovering the zoomed-in card.
+const OBJ = './images/Objects/';
 const projects = [
-  {name:'Wire Skimmer',          year:'2023', client:'Made In',          img:'./images/product-1.png',              hasPage:false, confidential:false, href:null},
-  {name:'Pax Grinder',           year:'2023', client:'Pax Technologies', img:'./images/product-9.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Balloon Whisk',         year:'2023', client:'Made In',          img:'./images/product-4.png',              hasPage:false, confidential:false, href:null},
-  {name:'Confidential',          year:'2023', client:'Loftie',           img:'./images/Product-Confidential-1.png', hasPage:false, confidential:true,  href:null},
-  {name:'Storage Tin',           year:'2023', client:'Pax Technologies', img:'./images/product-5.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Filtered Showerhead',   year:'2023', client:'Canopy',           img:'./images/product-6.png',              hasPage:false, confidential:false, href:null},
-  {name:'Silicone Tongs',        year:'2023', client:'Made In',          img:'./images/product-7.png',              hasPage:false, confidential:false, href:null},
-  {name:'Grip Spatula',          year:'2023', client:'Pax Technologies', img:'./images/product-3.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Confidential',          year:'2023', client:'Amazon',           img:'./images/Product-Confidential-2.png', hasPage:false, confidential:true,  href:null},
-  {name:'Portable Speaker',      year:'2022', client:'Pax Technologies', img:'./images/product-8.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Wire Skimmer',          year:'2023', client:'Made In',          img:'./images/product-1.png',              hasPage:false, confidential:false, href:null},
-  {name:'Pax Grinder',           year:'2023', client:'Pax Technologies', img:'./images/product-9.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Basket Strainer',       year:'2023', client:'Made In',          img:'./images/product-2.png',              hasPage:false, confidential:false, href:null},
-  {name:'Confidential',          year:'2023', client:'Curology',         img:'./images/Product-Confidential-3.png', hasPage:false, confidential:true,  href:null},
-  {name:'Pax Grinder',           year:'2023', client:'Pax Technologies', img:'./images/product-9.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Storage Tin',           year:'2023', client:'Pax Technologies', img:'./images/product-5.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Filtered Showerhead',   year:'2023', client:'Canopy',           img:'./images/product-6.png',              hasPage:false, confidential:false, href:null},
-  {name:'Grip Spatula',          year:'2023', client:'Pax Technologies', img:'./images/product-3.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Confidential',          year:'2023', client:'Canopy',           img:'./images/Product-Confidential-4.png', hasPage:false, confidential:true,  href:null},
-  {name:'Portable Speaker',      year:'2022', client:'Pax Technologies', img:'./images/product-8.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Basket Strainer',       year:'2023', client:'Made In',          img:'./images/product-2.png',              hasPage:false, confidential:false, href:null},
-  {name:'Pax Grinder',           year:'2023', client:'Pax Technologies', img:'./images/product-9.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Balloon Whisk',         year:'2023', client:'Made In',          img:'./images/product-4.png',              hasPage:false, confidential:false, href:null},
-  {name:'Confidential',          year:'2023', client:'Amazon',           img:'./images/Product-Confidential-5.png', hasPage:false, confidential:true,  href:null},
-  {name:'Silicone Tongs',        year:'2023', client:'Made In',          img:'./images/product-7.png',              hasPage:false, confidential:false, href:null},
-  {name:'Filtered Showerhead',   year:'2023', client:'Canopy',           img:'./images/product-6.png',              hasPage:false, confidential:false, href:null},
-  {name:'Grip Spatula',          year:'2023', client:'Pax Technologies', img:'./images/product-3.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Wire Skimmer',          year:'2023', client:'Made In',          img:'./images/product-1.png',              hasPage:false, confidential:false, href:null},
-  {name:'Portable Speaker',      year:'2022', client:'Pax Technologies', img:'./images/product-8.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
-  {name:'Storage Tin',           year:'2023', client:'Pax Technologies', img:'./images/product-5.png',              hasPage:true,  confidential:false, href:'pax-project.html'},
+  // Row 0
+  {name:'Pax Grinder',                 year:'2023', client:'Pax',            img:OBJ+'Pax_Grinder.png',                                    hasPage:true,  confidential:false, href:'pax-project.html', hoverImg:OBJ+'Hover/Pax_Grinder_Hover.png'},
+  {name:'Whisk',                       year:'2021', client:'Made In',        img:OBJ+'Made In_Whisk.png',                                  hasPage:false, confidential:false, href:null},
+  {name:'Travel Bag',                  year:'2024', client:'Confidential',   img:OBJ+'Confidential/Confidential_Travel Bag.png',           hasPage:false, confidential:true,  href:null},
+  {name:'Showerhead',                  year:'2022', client:'Canopy',         img:OBJ+'Canopy_Showerhead.png',                              hasPage:false, confidential:false, href:null},
+  {name:'Stash Box',                   year:'2023', client:'Pax',            img:OBJ+'Pax_Stash Box.png',                                  hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Confidential',                year:'2020', client:'Amazon',         img:OBJ+'Confidential/Amazon_Confidential.png',               hasPage:false, confidential:true,  href:null},
+  // Row 1
+  {name:'Gateway',                     year:'2024', client:'Firefly',        img:OBJ+'Firefly_Gateway.png',                                hasPage:false, confidential:false, href:null},
+  {name:'Stash Tube',                  year:'2022', client:'Pax',            img:OBJ+'Pax_Stash Tube.png',                                 hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Tongs',                       year:'2021', client:'Made In',        img:OBJ+'Made In_Tongs.png',                                  hasPage:false, confidential:false, href:null},
+  {name:'Roman Blinds System',         year:'2025', client:'Confidential',   img:OBJ+'Confidential/Confidential_Roman Blinds System.png',  hasPage:false, confidential:true,  href:null},
+  {name:'Electric Flosser',            year:'2024', client:'Flaus',          img:OBJ+'Flaus_Electric Flosser.png',                         hasPage:true,  confidential:false, href:'flaus-project.html'},
+  {name:'Ladle',                       year:'2020', client:'Made In',        img:OBJ+'Made In_Ladle.png',                                  hasPage:false, confidential:false, href:null},
+  // Row 2
+  {name:'Feminine Wipes',              year:'2021', client:'Confidential',   img:OBJ+'Confidential/Confidential_Feminine Wipes.png',       hasPage:false, confidential:true,  href:null},
+  {name:'Aroma Bottle',                year:'2023', client:'Canopy',         img:OBJ+'Canopy_Aroma Bottle.png',                            hasPage:false, confidential:false, href:null},
+  {name:'Puck Press',                  year:'2025', client:'Pax',            img:OBJ+'Pax_Puck Press.png',                                 hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Confidential',                year:'2022', client:'Curology',       img:OBJ+'Confidential/Curology_Confidential.png',             hasPage:false, confidential:true,  href:null},
+  {name:'Spoonula',                    year:'2024', client:'Made In',        img:OBJ+'Made In_Spoonula.png',                               hasPage:false, confidential:false, href:null},
+  {name:'Large Stash Jar',             year:'2020', client:'Pax',            img:OBJ+'Pax_Large Stash Jar.png',                            hasPage:true,  confidential:false, href:'pax-project.html'},
+  // Row 3
+  {name:'Toilet Paper Foam Dispenser', year:'2025', client:'Saintly',        img:OBJ+'Saintly_Toilet Paper Foam Dispenser.png',            hasPage:false, confidential:false, href:null, hoverImg:OBJ+'Hover/Saintly_Toilet Paper Foam Dispenser_Hover.png'},
+  {name:'Stash Bag',                   year:'2021', client:'Pax',            img:OBJ+'Pax_Stash Bag.png',                                  hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Modular Cat Furniture',       year:'2023', client:'Confidential',   img:OBJ+'Confidential/Confidential_Modular Cat Furniture.png',hasPage:false, confidential:true,  href:null},
+  {name:'Fish Turner',                 year:'2020', client:'Made In',        img:OBJ+'Made In_Fish Turner.png',                            hasPage:false, confidential:false, href:null},
+  {name:'Beacon',                      year:'2022', client:'Firefly',        img:OBJ+'Firefly_Beacon.png',                                 hasPage:false, confidential:false, href:null},
+  {name:'Cocktail Spritzer',           year:'2024', client:'Confidential',   img:OBJ+'Confidential/Confidential_Cocktail Spritzer.png',    hasPage:false, confidential:true,  href:null},
+  // Row 4
+  {name:'USB Necklace Packaging',      year:'2025', client:'Fred Again',     img:OBJ+'Fred Again_USB Necklace Packaging.png',              hasPage:false, confidential:false, href:null, hoverImg:OBJ+'Hover/Fred Again_USB Necklace Packaging_Hover.png'},
+  {name:'Confidential',                year:'2021', client:'Yuga Labs',      img:OBJ+'Confidential/Yuga Labs_Confidential.png',            hasPage:false, confidential:true,  href:null},
+  {name:'Small Stash Jar',             year:'2023', client:'Pax',            img:OBJ+'Pax_Small Stash Jar.png',                            hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Faucet Filter',               year:'2020', client:'Canopy',         img:OBJ+'Canopy_Faucet Filter.png',                           hasPage:false, confidential:false, href:null},
+  {name:'Confidential',                year:'2022', client:'Outdoor Voices', img:OBJ+'Confidential/Outdoor Voices_Confidential.png',       hasPage:false, confidential:true,  href:null},
+  {name:'Spider Skimmer',              year:'2025', client:'Made In',        img:OBJ+'Made In_Spider Skimmer.png',                         hasPage:false, confidential:false, href:null},
+  // Row 5
+  {name:'Stash Case',                  year:'2024', client:'Pax',            img:OBJ+'Pax_Stash Case.png',                                 hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Feminine Deodorant',          year:'2020', client:'Confidential',   img:OBJ+'Confidential/Confidential_Feminine Deodorant.png',   hasPage:false, confidential:true,  href:null},
+  {name:'Flatpacked Metal Bin',        year:'2021', client:'Ridwell',        img:OBJ+'Ridwell_Flatpacked Metal Bin.png',                   hasPage:false, confidential:false, href:null},
+  {name:'Tongs',                       year:'2022', client:'Pax',            img:OBJ+'Pax_Tongs.png',                                      hasPage:true,  confidential:false, href:'pax-project.html'},
+  {name:'Refillable Skincare Vessels', year:'2023', client:'Confidential',   img:OBJ+'Confidential/Confidential_Refillable Skincare Vessels.png', hasPage:false, confidential:true, href:null},
+  {name:'Portable Humidifier',         year:'2025', client:'Canopy',         img:OBJ+'Canopy_Portable Humidifier.png',                     hasPage:false, confidential:false, href:null},
+  // Row 6
+  {name:'Fertilizer Bag',              year:'2022', client:'Arber',          img:OBJ+'Arber_Fertilizer Bag.png',                           hasPage:false, confidential:false, href:null},
+  {name:'Countertop Wet Vacuum',       year:'2024', client:'Clara',          img:OBJ+'Clara_Countertop Wet Vacuum.png',                    hasPage:false, confidential:false, href:null},
+  {name:'Luxury Retractable Leash',    year:'2020', client:'Confidential',   img:OBJ+'Confidential/Confidential_Luxury Retractable Leash.png', hasPage:false, confidential:true, href:null},
+  {name:'Panic Button',                year:'2021', client:'Firefly',        img:OBJ+'Firefly_Panic Button.png',                           hasPage:false, confidential:false, href:null},
+  {name:'Cookie Flipper',              year:'2023', client:'Made In',        img:OBJ+'Made In_Cookie Flipper.png',                         hasPage:false, confidential:false, href:null},
+  {name:'Confidential',                year:'2025', client:'Lofite',         img:OBJ+'Confidential/Lofite_Confidential.png',               hasPage:false, confidential:true,  href:null},
+  // Row 7 (last slot empty)
+  {name:'Massager Heads',              year:'2021', client:'Rally',          img:OBJ+'Rally_Massager Heads.png',                           hasPage:false, confidential:false, href:null},
+  {name:'Modular Cat Scratcher',       year:'2022', client:'Confidential',   img:OBJ+'Confidential/Confidential_Modular Cat Scratcher.png',hasPage:false, confidential:true,  href:null},
+  {name:'Soil & Root Food Shaker Tin', year:'2023', client:'Arber',          img:OBJ+'Arber_Soil & Root Food Shaker Tin.png',              hasPage:false, confidential:false, href:null},
+  {name:'Confidential',                year:'2020', client:'Open Spaces',    img:OBJ+'Confidential/Open Spaces_Confidential.png',          hasPage:false, confidential:true,  href:null},
+  {name:'Cardboard Box Shredder',      year:'2024', client:'Confidential',   img:OBJ+'Confidential/Confidential_Cardboard Box Shredder.png', hasPage:false, confidential:true, href:null},
 ];
 
 const pvImages = [
@@ -455,11 +566,116 @@ const DIRS = {
 
 const clip       = document.getElementById('clip');
 const canvas     = document.getElementById('canvas');
-const cursorWrap  = document.getElementById('cursor-wrap');
 const cursorDot   = document.getElementById('cursor-dot');
 const cursorSvg   = document.getElementById('cursor-svg');
 const catCursor   = document.getElementById('cat-cursor');
 const glassCursor = document.getElementById('glass-cursor');
+const glassLabel  = glassCursor.querySelector('.gc-label');
+const gcMeasure   = document.getElementById('gc-measure');
+const scrollBlur  = document.getElementById('scroll-blur');
+const pvOverlay   = document.getElementById('pv-overlay');
+
+// ── Morphing glass cursor: one element smoothly resizes between a small dot
+// and a pill containing text, instead of two elements hard-swapping display. ──
+let glassHasLabel = false;
+const GC_PAD_X = 11; // must match #glass-cursor's horizontal padding math below
+
+function showGlassDot(x, y) {
+  glassHasLabel = false;
+  glassCursor.classList.remove('has-label');
+  glassLabel.textContent = '';
+  glassLabel.classList.remove('confidential');
+  glassCursor.style.width  = '12px';
+  glassCursor.style.height = '12px';
+  glassCursor.style.padding = '0';
+  glassCursor.style.left = x + 'px';
+  glassCursor.style.top  = y + 'px';
+  glassCursor.classList.add('visible');
+}
+
+function showGlassLabel(x, y, text, confidential) {
+  // Only remeasure/resize when the text actually changes — mousemove fires far
+  // more often than the label does, and forcing layout every frame is wasteful.
+  if (!glassHasLabel || glassLabel.textContent !== text) {
+    glassLabel.textContent = text;
+    gcMeasure.textContent = text;
+    const w = Math.ceil(gcMeasure.getBoundingClientRect().width) + GC_PAD_X * 2;
+    glassCursor.style.width  = w + 'px';
+    glassCursor.style.height = '23px';
+    glassCursor.style.padding = '0 ' + GC_PAD_X + 'px';
+    glassCursor.classList.add('has-label');
+  }
+  glassHasLabel = true;
+  glassLabel.classList.toggle('confidential', !!confidential);
+  glassCursor.style.left = x + 'px';
+  glassCursor.style.top  = y + 'px';
+  glassCursor.classList.add('visible');
+}
+
+function hideGlassCursor() {
+  glassHasLabel = false;
+  glassCursor.classList.remove('visible', 'has-label');
+}
+
+// Holds the pill on screen through a brief "off object" reading instead of
+// unwinding immediately — see PILL_LEAVE_GRACE_MS above for why this exists.
+function armPillLeaveGrace() {
+  if (pillLeaveTimer) return; // already pending
+  pillLeaveTimer = setTimeout(() => {
+    pillLeaveTimer = null;
+    // Commit to leaving *before* re-evaluating — otherwise updateCursor() lands
+    // right back in this same "still off object" branch with the pill still
+    // marked as showing, which just re-arms another grace timer forever.
+    hideGlassCursor();
+    if (lastMouse) updateCursor(lastMouse);
+  }, PILL_LEAVE_GRACE_MS);
+}
+
+// ── Bottom-edge blur (Product catalogue + Project view only) ──
+// Ported from the same visual effect on pax-project.html/flaus-project.html.
+// UNDECIDED: whether this should be constantly visible, or pulse in on scroll and
+// fade back out (like the original project-page effect). Not sure which reads
+// better yet — pick whichever, or try both and compare. Just flip the mode below.
+const SCROLL_BLUR_MODE = 'always'; // 'always' or 'scroll-pulse'
+
+// Used in 'always' mode:
+const SCROLL_BLUR_OPACITY   = 0.6;   // placeholder — tune live
+
+// Used in 'scroll-pulse' mode:
+const SCROLL_BLUR_INTENSITY = 0.012; // how much opacity per pixel of scroll delta
+const SCROLL_BLUR_MAX       = 0.85;  // opacity ceiling
+const SCROLL_BLUR_DECAY_MS  = 120;   // wait after scrolling stops before fading out
+const SCROLL_BLUR_FADE_MS   = 250;   // fade-out duration
+const SCROLL_BLUR_MIN_DELTA = 8;     // ignore tiny/incidental scroll jitter
+let scrollBlurDecayTimer = null;
+let scrollBlurActiveView = true; // false while zoomed into an individual object
+
+function setScrollBlurVisible(visible) {
+  if (!scrollBlur) return;
+  scrollBlurActiveView = visible;
+  if (SCROLL_BLUR_MODE === 'always') {
+    scrollBlur.style.opacity = visible ? SCROLL_BLUR_OPACITY : 0;
+  } else if (!visible) {
+    scrollBlur.style.opacity = 0; // always hidden outside catalogue/Project view, any mode
+  }
+}
+
+function pulseScrollBlur(delta) {
+  if (SCROLL_BLUR_MODE !== 'scroll-pulse' || !scrollBlurActiveView) return;
+  if (!scrollBlur || Math.abs(delta) < SCROLL_BLUR_MIN_DELTA) return;
+  scrollBlur.style.transition = 'none';
+  scrollBlur.style.opacity = Math.min(Math.abs(delta) * SCROLL_BLUR_INTENSITY, SCROLL_BLUR_MAX).toFixed(3);
+  clearTimeout(scrollBlurDecayTimer);
+  scrollBlurDecayTimer = setTimeout(() => {
+    scrollBlur.style.transition = 'opacity ' + SCROLL_BLUR_FADE_MS + 'ms ease';
+    scrollBlur.style.opacity = '0';
+  }, SCROLL_BLUR_DECAY_MS);
+}
+
+// Elements that keep the native pointer (no custom cursor stacked on top) — the
+// view-toggle pill and the actual nav/footer links, NOT the bars' empty space
+// (which should still show the circle cursor, same as #bl/#br).
+const NATIVE_CURSOR_SELECTOR = '#view-toggle, #nav a, #party-toggle';
 
 let VW, VH, cardW, imgH, cardH;
 let focusCol = 1, focusRow = 2, hoverDir = null;
@@ -468,6 +684,40 @@ let catMode = true;
 let catScrollY = 0;
 let catHoverCard = null;
 let pillTimer = null;
+
+// Hover-image swap state (zoomed-in card only): the .card-img currently
+// showing its hoverImg, or null. clearHoverSwap restores the base image.
+let hoverSwapEl = null;
+function clearHoverSwap() {
+  if (!hoverSwapEl) return;
+  hoverSwapEl.style.backgroundImage = 'url(' + JSON.stringify(hoverSwapEl._baseImg) + ')';
+  hoverSwapEl = null;
+}
+let justZoomedIn = false; // true right after entering the zoomed view; makes the first pill take longer to appear
+const ZOOM_IN_PILL_DELAY_MS = 180; // placeholder — tune live
+
+// The pixel-alpha hit-test genuinely flips true/false within a couple of screen
+// px right at the object's silhouette edge — expected for a per-pixel test, but
+// a real mouse's natural jitter crosses that boundary constantly. With the pill
+// now fading in/out instead of hard-swapping, that boundary jitter became a
+// visible flicker. This grace timer holds the pill through brief blips instead
+// of unwinding on every momentary "off object" reading.
+let pillLeaveTimer = null;
+const PILL_LEAVE_GRACE_MS = 40; // just enough to swallow one boundary-jitter frame, not enough to feel laggy
+
+// ── Rotating arrow glyph ──
+// One glyph rotated via transform for all 8 directions, instead of swapping
+// between different arrow characters — a browser can animate a rotation
+// smoothly but can't interpolate between two different glyph shapes.
+const ARROW_GLYPH = '↑';
+const ARROW_ANGLES = { up:0, 'up-right':45, right:90, 'down-right':135, down:180, 'down-left':225, left:270, 'up-left':315 };
+let catCursorRotation = 45; // continuous degrees (not wrapped) — starts matching the default × (45deg)
+function shortestRotationTo(targetMod360, currentContinuous) {
+  const currentMod = ((currentContinuous % 360) + 360) % 360;
+  const delta = ((targetMod360 - currentMod + 540) % 360) - 180;
+  return currentContinuous + delta;
+}
+const PILL_DELAY_MS = 100;
 
 function measure() {
   VW = clip.clientWidth;
@@ -485,6 +735,7 @@ function buildGrid() {
 
   for (let i = 0; i < COLS*ROWS; i++) {
     const p   = projects[i];
+    if (!p) continue; // trailing empty grid slot(s) — no card
     const col = i % COLS;
     const row = Math.floor(i / COLS);
     const L   = col*(cardW+GAP);
@@ -565,10 +816,13 @@ function setZoom(level) {
 function navTo(dir) {
   if (!dir) return;
   const { dr, dc } = DIRS[dir];
-  if (dr < 0 && focusRow > 0)      focusRow--;
-  if (dr > 0 && focusRow < ROWS-1) focusRow++;
-  if (dc < 0 && focusCol > 0)      focusCol--;
-  if (dc > 0 && focusCol < COLS-1) focusCol++;
+  let nr = focusRow, nc = focusCol;
+  if (dr < 0 && nr > 0)      nr--;
+  if (dr > 0 && nr < ROWS-1) nr++;
+  if (dc < 0 && nc > 0)      nc--;
+  if (dc > 0 && nc < COLS-1) nc++;
+  if (nr*COLS + nc >= projects.length) return; // empty grid slot — treat as a wall
+  focusRow = nr; focusCol = nc;
   applyPos(true); updateLink();
 }
 
@@ -576,7 +830,13 @@ function navOpacity(dir) {
   const { dr, dc } = DIRS[dir];
   const rowOk = (dr === 0) || (dr < 0 ? focusRow > 0 : focusRow < ROWS-1);
   const colOk = (dc === 0) || (dc < 0 ? focusCol > 0 : focusCol < COLS-1);
-  if (rowOk && colOk) return 1;
+  if (rowOk && colOk) {
+    // Same wall check as navTo — an empty slot dims the arrow like a grid edge
+    const nr = focusRow + (dr < 0 && focusRow > 0 ? -1 : dr > 0 && focusRow < ROWS-1 ? 1 : 0);
+    const nc = focusCol + (dc < 0 && focusCol > 0 ? -1 : dc > 0 && focusCol < COLS-1 ? 1 : 0);
+    if (nr*COLS + nc >= projects.length) return 0;
+    return 1;
+  }
   if (dr !== 0 && dc !== 0 && (rowOk || colOk)) return 0.5;
   return 0;
 }
@@ -616,20 +876,43 @@ function setViewMode(mode) {
 
 function zoomToGallery(index) {
   clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
+  justZoomedIn = true;
   focusRow = Math.floor(index / COLS);
   focusCol = index % COLS;
   catMode  = false;
   canvas.classList.remove('cat-view');
   applyPos(true);
   updateLink();
-  catCursor.style.display = 'none';
-  requestAnimationFrame(() => {
-    catCursor.style.transform = 'translate(-50%,-50%) rotate(45deg)';
-  });
+  setScrollBlurVisible(false);
+  // Show a generic × immediately at the last known mouse position — it's always a
+  // safe, correct-enough default (matches "click to zoom out") and keeps the cursor
+  // visible the whole time. We don't check overObject/pill logic here since the
+  // canvas hasn't actually moved to its new position yet (stale geometry, see below).
+  // But DO skip showing it over excluded global UI (view-toggle/nav/footer) — those
+  // keep the native pointer, and stacking our glyph on top looks like a double cursor.
+  catCursor.textContent = '+';
+  catCursor.classList.remove('arrow-mode');
+  catCursor.style.transform = 'translate(-50%,-50%) rotate(45deg)';
+  if (lastMouse) {
+    const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
+    const overExcludedUI = !!(elAtMouse && elAtMouse.closest(NATIVE_CURSOR_SELECTOR));
+    if (overExcludedUI) {
+      catCursor.classList.remove('visible');
+    } else {
+      catCursor.style.left = lastMouse.clientX + 'px';
+      catCursor.style.top  = lastMouse.clientY + 'px';
+      catCursor.classList.add('visible');
+    }
+  }
+  hideGlassCursor();
+  refreshCursorAfterTransition();
 }
 
 function zoomToCatalogue() {
   clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
+  clearHoverSwap(); // never leave a card showing its hover image in the grid
   // Keep focused card vertically centered after scale change
   const cH = ROWS*cardH + (ROWS-1)*VGAP;
   const maxScroll = Math.max(0, Math.ceil(cH + CAT_TOP_PAD + CAT_BOT_PAD) - VH);
@@ -640,15 +923,62 @@ function zoomToCatalogue() {
   canvas.classList.add('cat-view');
   applyPos(true);
   updateLink();
-  cursorWrap.style.display = 'none';
-  catCursor.style.display  = 'none';
-  requestAnimationFrame(() => {
-    catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
-  });
+  setScrollBlurVisible(true);
+  // Show the catalogue's default "+" (click to zoom in) immediately, same reasoning
+  // as zoomToGallery() — keep the cursor visible instead of hiding it while we wait
+  // for the settled geometry to refine the exact hover state. Same UI-exclusion
+  // check as zoomToGallery() — don't stack our glyph over the native pointer.
+  hideGlassCursor();
+  catCursor.textContent = '+';
+  catCursor.classList.remove('arrow-mode');
+  catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
+  if (lastMouse) {
+    const elAtMouse = document.elementFromPoint(lastMouse.clientX, lastMouse.clientY);
+    const overExcludedUI = !!(elAtMouse && elAtMouse.closest(NATIVE_CURSOR_SELECTOR));
+    if (overExcludedUI) {
+      catCursor.classList.remove('visible');
+    } else {
+      catCursor.style.left = lastMouse.clientX + 'px';
+      catCursor.style.top  = lastMouse.clientY + 'px';
+      catCursor.classList.add('visible');
+    }
+  }
+  refreshCursorAfterTransition();
+}
+
+// The immediate updateCursor() call above runs before the canvas has actually
+// finished moving to its new zoom position, so "am I over the card?" can be
+// stale until the next real mousemove. Re-check once the transition settles,
+// so the cursor corrects itself even if the mouse never moves.
+// NOTE: 550ms must match #canvas's `transition: transform 0.55s ...` duration in the CSS above.
+const CANVAS_TRANSITION_MS = 550;
+let refreshCursorTimer = null;
+function refreshCursorAfterTransition() {
+  // Clear any previous pending refresh — without this, rapidly zooming in/out
+  // repeatedly stacks up multiple stale timeouts, and an old one can fire late
+  // using outdated focusRow/focusCol, incorrectly flashing the wrong cursor state.
+  clearTimeout(refreshCursorTimer);
+  refreshCursorTimer = setTimeout(() => { if (lastMouse) updateCursor(lastMouse); }, CANVAS_TRANSITION_MS);
 }
 
 // ── View mode (Product / Project overlay) ─────────────────────
 let pvMode = false;
+let sliderReady = false;
+let objectFadeTimer = null;
+
+function positionSlider(animated, targetEl) {
+  const slider = document.getElementById('vt-slider');
+  const toggle = document.getElementById('view-toggle');
+  const el = targetEl || (toggle && toggle.querySelector('.vt-label.active'));
+  if (!slider || !el) return;
+  const pad = 0;
+  const toggleRect = toggle.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  if (!animated) slider.style.transition = 'none';
+  slider.style.width     = (elRect.width + pad * 2) + 'px';
+  slider.style.transform = 'translateX(' + (elRect.left - toggleRect.left - pad) + 'px)';
+  if (!animated) { slider.offsetHeight; slider.style.transition = ''; }
+}
 
 function buildProjectView() {
   const grid = document.getElementById('pv-grid');
@@ -693,20 +1023,67 @@ function buildProjectView() {
 
 function layoutPv() {}
 
+let pvOverlayShownOnce = false;
 function setPvMode(on) {
   pvMode = on;
   document.body.classList.toggle('pv-active', on);
   const overlay = document.getElementById('pv-overlay');
-  if (overlay) overlay.classList.toggle('visible', on);
+  if (overlay) {
+    if (on && !pvOverlayShownOnce) {
+      // The very first time Project view appears (page load, before the site's own
+      // page-transitioning fade has even revealed the page) skip the overlay's own
+      // 0.4s opacity fade — otherwise the object/catalogue canvas briefly shows
+      // through underneath it, reading as a flash of the wrong view on load.
+      overlay.style.transition = 'none';
+      overlay.classList.add('visible');
+      overlay.offsetHeight; // force reflow so the transition:none actually applies first
+      overlay.style.transition = '';
+      pvOverlayShownOnce = true;
+    } else {
+      overlay.classList.toggle('visible', on);
+    }
+  }
   document.getElementById('vt-product').classList.toggle('active', !on);
   document.getElementById('vt-project').classList.toggle('active',  on);
-  cursorWrap.style.display = 'none';
+  positionSlider(sliderReady);
+  clearTimeout(pillTimer); pillTimer = null;
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
+  hideGlassCursor();
   cursorDot.style.display  = 'none';
-  catCursor.style.display  = 'none';
+  catCursor.classList.remove('visible');
   if (!on) {
     zoomToCatalogue();
+    // No visible glide when arriving from Project view: snap the canvas into
+    // its catalogue position instantly, then fade each card in on its own
+    // random delay (mirrors the Project view's staggered fade-in).
+    applyPos(false);
+    clearTimeout(objectFadeTimer);
+    const cards = canvas.querySelectorAll('.card');
+    cards.forEach(function(card) {
+      card.style.transition = 'none';
+      card.style.opacity = '0';
+    });
+    requestAnimationFrame(function() {
+      cards.forEach(function(card) {
+        const delay = Math.random() * 600;
+        card.style.transition = 'opacity 0.4s ease ' + delay + 'ms';
+        card.style.opacity = '1';
+      });
+      // Once the longest fade has finished, drop the inline styles so later
+      // canvas interactions aren't fighting leftover per-card transitions.
+      objectFadeTimer = setTimeout(function() {
+        cards.forEach(function(c) { c.style.transition = ''; c.style.opacity = ''; });
+      }, 1100);
+    });
   }
   if (on) {
+    // Entering Project view mid-fade: stop the Object fade and clear any
+    // inline card styles it may have left behind.
+    clearTimeout(objectFadeTimer);
+    canvas.querySelectorAll('.card').forEach(function(c) {
+      c.style.transition = ''; c.style.opacity = '';
+    });
+    setScrollBlurVisible(true);
     const slots = document.querySelectorAll('.pv-slot');
     slots.forEach(function(slot) {
       slot.style.opacity = '0';
@@ -722,54 +1099,123 @@ function setPvMode(on) {
   }
 }
 
-document.addEventListener('mousemove', e => {
+// ── Pixel-alpha hit-testing for the focused card ──────────────
+// The "View Project" cursor should only trigger over the actual (non-transparent)
+// product pixels, not the empty space inside the card's bounding box, with a
+// small fuzzy margin so thin parts of a product aren't frustratingly hard to hover.
+const ALPHA_FUZZ_PX = 10;      // placeholder — screen-px margin around opaque pixels, tune live
+const ALPHA_THRESHOLD = 10;    // placeholder — alpha (0-255) above this counts as "opaque", tune live
+const alphaCanvasCache = new Map(); // src -> { ctx, w, h }
+
+function preloadAlphaMasks() {
+  // Warm the browser cache for hover images so the first swap is instant
+  projects.forEach(p => {
+    if (p.hoverImg) { const im = new Image(); im.src = p.hoverImg; }
+  });
+  const srcs = new Set(projects.map(p => p.img));
+  srcs.forEach(src => {
+    if (alphaCanvasCache.has(src)) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      alphaCanvasCache.set(src, { ctx, w: img.naturalWidth, h: img.naturalHeight });
+    };
+    img.src = src;
+  });
+}
+
+// cardPxW/cardPxH = the focused card's on-screen image-box size in px (cardW*zoomLevel, imgH*zoomLevel)
+function isOverOpaquePixel(src, localX, localY, cardPxW, cardPxH) {
+  const entry = alphaCanvasCache.get(src);
+  if (!entry) return true; // not loaded yet — fall back to the bounding-box behavior
+  const { ctx, w, h } = entry;
+  const u = localX / cardPxW, v = localY / cardPxH;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+  const px = Math.round(u * w), py = Math.round(v * h);
+  const scale = w / cardPxW; // image px per screen px
+  const r = Math.max(1, Math.round(ALPHA_FUZZ_PX * scale));
+  const x0 = Math.max(0, px - r), y0 = Math.max(0, py - r);
+  const x1 = Math.min(w, px + r), y1 = Math.min(h, py + r);
+  const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > ALPHA_THRESHOLD) return true;
+  }
+  return false;
+}
+
+let lastMouse = null;
+
+function updateCursor(e) {
   if (pvMode) {
-    catCursor.style.display = 'none';
-    glassCursor.style.left = e.clientX + 'px';
-    glassCursor.style.top  = e.clientY + 'px';
-    glassCursor.style.display = 'block';
-    const el   = document.elementFromPoint(e.clientX, e.clientY);
+    catCursor.classList.remove('visible');
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el && el.closest(NATIVE_CURSOR_SELECTOR)) {
+      hideGlassCursor();
+      return;
+    }
     const slot = el && el.closest('.pv-slot');
     if (slot) {
-      cursorWrap.textContent = 'View Project →';
-      cursorWrap.style.left    = e.clientX + 'px';
-      cursorWrap.style.top     = e.clientY + 'px';
-      cursorWrap.style.opacity = '1';
-      cursorWrap.style.display = 'block';
-      glassCursor.style.display = 'none';
+      showGlassLabel(e.clientX, e.clientY, 'View Project →', false);
     } else {
-      cursorWrap.style.display = 'none';
+      showGlassDot(e.clientX, e.clientY);
     }
     return;
   }
 
   if (catMode) {
+    // ── reads ──
     const r = clip.getBoundingClientRect();
     const ins = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!ins) { catCursor.style.display = 'none'; cursorWrap.style.display = 'none'; return; }
+    // Check for links (native pointer) regardless of ins — the frame (#bl/#br/#nav/#footer)
+    // is outside #clip's bounds, but its own links still need to suppress our cursor.
     const elUnderCat = document.elementFromPoint(e.clientX, e.clientY);
-    if (elUnderCat && elUnderCat.closest('#view-toggle')) { catCursor.style.display = 'none'; cursorWrap.style.display = 'none'; return; }
-    const { tx, ty, scale } = getPos();
-    const cx = (e.clientX - r.left - tx) / scale;
-    const cy = (e.clientY - r.top  - ty) / scale;
-    const col = Math.floor(cx / (cardW+GAP));
-    const row = Math.floor(cy / (cardH+VGAP));
-    const onCard = col >= 0 && col < COLS && row >= 0 && row < ROWS &&
-                   (cx - col*(cardW+GAP)) <= cardW && (cy - row*(cardH+VGAP)) <= cardH;
-    const cards = canvas.querySelectorAll('.card');
+    const overToggle = !!(elUnderCat && elUnderCat.closest(NATIVE_CURSOR_SELECTOR));
+    let onCard = false, row = -1, col = -1, cards = null;
+    if (ins && !overToggle) {
+      const { tx, ty, scale } = getPos();
+      const cx = (e.clientX - r.left - tx) / scale;
+      const cy = (e.clientY - r.top  - ty) / scale;
+      col = Math.floor(cx / (cardW+GAP));
+      row = Math.floor(cy / (cardH+VGAP));
+      onCard = col >= 0 && col < COLS && row >= 0 && row < ROWS &&
+               (cx - col*(cardW+GAP)) <= cardW && (cy - row*(cardH+VGAP)) <= cardH;
+      cards = canvas.querySelectorAll('.card');
+    }
     const hovCard = onCard ? cards[row * COLS + col] : null;
+
+    // ── writes ──
+    if (overToggle) {
+      // Over an actual link (view-toggle/nav link/party-toggle) — native pointer shows.
+      catCursor.classList.remove('visible');
+      hideGlassCursor();
+      if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
+      return;
+    }
+    if (!ins) {
+      // Frame area (#bl/#br/#nav/#footer empty space) — no native pointer here, so
+      // show the circle cursor instead of leaving nothing visible.
+      catCursor.classList.remove('visible');
+      showGlassDot(e.clientX, e.clientY);
+      if (catHoverCard) { catHoverCard.classList.remove('hovered'); catHoverCard = null; }
+      return;
+    }
     if (hovCard !== catHoverCard) {
       if (catHoverCard) catHoverCard.classList.remove('hovered');
       catHoverCard = hovCard;
       if (catHoverCard) catHoverCard.classList.add('hovered');
     }
     catCursor.textContent = '+';
+    catCursor.classList.remove('arrow-mode');
     catCursor.style.transform = 'translate(-50%,-50%) rotate(0deg)';
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
-    catCursor.style.display = 'block';
-    cursorWrap.style.display = 'none';
+    catCursor.classList.add('visible');
     cursorDot.style.display  = 'none';
+    hideGlassCursor();
     return;
   }
 
@@ -777,16 +1223,55 @@ document.addEventListener('mousemove', e => {
   const r   = clip.getBoundingClientRect();
   const ins = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
 
-  const fp      = projects[focusRow * COLS + focusCol];
-  const cr      = canvas.getBoundingClientRect();
-  const cardL   = cr.left + focusCol * (cardW + GAP) * zoomLevel;
-  const cardT   = cr.top  + focusRow * (cardH + VGAP) * zoomLevel;
-  const overCard = fp &&
-    e.clientX >= cardL && e.clientX <= cardL + cardW * zoomLevel &&
-    e.clientY >= cardT && e.clientY <= cardT + cardH * zoomLevel;
+  const fp = projects[focusRow * COLS + focusCol];
+  // Read the focused card's REAL rendered position/size directly from the DOM,
+  // instead of recomputing it by hand from zoomLevel/GAP/etc — that manual math
+  // has been an unreliable source of bugs (stale mid-transition, drift from the
+  // actual layout). The browser's own measurement is always correct.
+  const focusedCardEl = canvas.querySelector('.card.focused');
+  const cardRect = focusedCardEl ? focusedCardEl.getBoundingClientRect() : null;
+  const cardL = cardRect ? cardRect.left : 0;
+  const cardT = cardRect ? cardRect.top  : 0;
+  const overCard = fp && cardRect &&
+    e.clientX >= cardRect.left && e.clientX <= cardRect.right &&
+    e.clientY >= cardRect.top  && e.clientY <= cardRect.bottom;
+
+  // "Over the object" is stricter than "over the card" near the top of the image —
+  // only the actual (non-transparent) product pixels count there, with a small fuzzy
+  // margin, so hovering empty space well above/beside the object doesn't trigger it.
+  // But the product PNGs have their own transparent padding at the bottom of the
+  // image box (the object doesn't fill the whole box), and the gap + title text
+  // below the image are part of the same hoverable unit — so everything from the
+  // lower portion of the image box downward counts unconditionally, no pixel check.
+  const imgEl  = focusedCardEl ? focusedCardEl.querySelector('.card-img') : null;
+  const imgRect = imgEl ? imgEl.getBoundingClientRect() : null;
+  const imgPxW = imgRect ? imgRect.width  : 0;
+  const imgPxH = imgRect ? imgRect.height : 0;
+  const TITLE_ZONE_START_FRAC = 0.6; // placeholder — tune live; fraction of image height below which hovering always counts
+  const localX = e.clientX - cardL, localY = e.clientY - cardT;
+  const overTitle = overCard && fp &&
+    localY > imgPxH * TITLE_ZONE_START_FRAC && localX >= 0 && localX <= imgPxW;
+  const overObject = overCard && fp && (
+    overTitle ||
+    (localY <= imgPxH * TITLE_ZONE_START_FRAC && isOverOpaquePixel(fp.img, localX, localY, imgPxW, imgPxH))
+  );
 
   const elUnder = document.elementFromPoint(e.clientX, e.clientY);
-  const overUI  = !!(elUnder && elUnder.closest('#view-toggle, #nav, #footer'));
+  const overUI  = !!(elUnder && elUnder.closest(NATIVE_CURSOR_SELECTOR));
+
+  // ── Hover-image swap — zoomed-in focused card only ──
+  // While the cursor is over the object, cards with a hoverImg show it;
+  // leaving the object (or the card) restores the base image.
+  if (ins && !overUI && overObject && fp && fp.hoverImg && imgEl) {
+    if (hoverSwapEl !== imgEl) {
+      clearHoverSwap();
+      imgEl._baseImg = fp.img;
+      imgEl.style.backgroundImage = 'url(' + JSON.stringify(fp.hoverImg) + ')';
+      hoverSwapEl = imgEl;
+    }
+  } else {
+    clearHoverSwap();
+  }
 
   const EDGE_H = 200, EDGE_V = 80;
   const nearL = (e.clientX - r.left)   < EDGE_H && focusCol > 0;
@@ -807,76 +1292,103 @@ document.addEventListener('mousemove', e => {
   // ── All DOM writes after reads ───────────────────────────────────────────
 
   if (!ins) {
+    // Outside #clip entirely — the gray frame (#bl/#br/#nav/#footer), which sits
+    // outside #clip's bounds on all four edges. All four show the generic glass
+    // cursor uniformly — none of them get the native pointer.
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display  = 'none';
-    catCursor.style.display   = 'none';
-    glassCursor.style.display = 'none';
+    clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
+    catCursor.classList.remove('visible');
+    showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
     return;
   }
 
   if (overUI) {
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display  = 'none';
-    catCursor.style.display   = 'none';
-    glassCursor.style.left    = e.clientX + 'px';
-    glassCursor.style.top     = e.clientY + 'px';
-    glassCursor.style.display = 'block';
+    clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
+    catCursor.classList.remove('visible');
+    showGlassDot(e.clientX, e.clientY);
     hoverDir = null;
     return;
   }
-  glassCursor.style.display = 'none';
-
   // Over focused card with pill destination (hasPage or confidential)
-  if (overCard && fp && (fp.hasPage || fp.confidential)) {
-    // Always track position
-    cursorWrap.style.left = e.clientX + 'px';
-    cursorWrap.style.top  = e.clientY + 'px';
+  if (overObject && fp && (fp.hasPage || fp.confidential)) {
+    clearTimeout(pillLeaveTimer); pillLeaveTimer = null; // back over the object — cancel any pending leave
     // Show × immediately while pill is pending
-    if (cursorWrap.style.display !== 'block') {
+    if (!glassHasLabel) {
+      hideGlassCursor(); // hide the dot before showing the × glyph
       catCursor.textContent = '+';
+      catCursor.classList.remove('arrow-mode');
       catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
       catCursor.style.left = e.clientX + 'px';
       catCursor.style.top  = e.clientY + 'px';
-      catCursor.style.display = 'block';
+      catCursor.classList.add('visible');
+    } else {
+      // Pill already showing — keep it tracking the mouse
+      showGlassLabel(e.clientX, e.clientY, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
     }
     if (!pillTimer) {
+      const delay = justZoomedIn ? ZOOM_IN_PILL_DELAY_MS : PILL_DELAY_MS;
       pillTimer = setTimeout(() => {
         pillTimer = null;
-        cursorWrap.textContent = fp.confidential ? 'Confidential' : 'View Project →';
-        cursorWrap.classList.toggle('confidential', !!fp.confidential);
-        cursorWrap.style.opacity = '1';
-        cursorWrap.style.display = 'block';
-        catCursor.style.display  = 'none';
-      }, 200);
+        justZoomedIn = false;
+        // Use the latest mouse position, not the one captured when the delay
+        // started — the mouse has likely moved during the pending delay.
+        const mx = lastMouse ? lastMouse.clientX : e.clientX;
+        const my = lastMouse ? lastMouse.clientY : e.clientY;
+        showGlassLabel(mx, my, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
+        catCursor.classList.remove('visible');
+      }, delay);
     }
     hoverDir = null;
     return;
   }
 
   // Over dead-end card (no page, not confidential) — show × immediately
-  if (overCard && fp && !fp.hasPage && !fp.confidential) {
+  if (overObject && fp && !fp.hasPage && !fp.confidential) {
     clearTimeout(pillTimer); pillTimer = null;
-    cursorWrap.style.display = 'none';
+    if (glassHasLabel) { armPillLeaveGrace(); return; }
+    hideGlassCursor();
     catCursor.textContent = '+';
+    catCursor.classList.remove('arrow-mode');
     catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
     catCursor.style.left = e.clientX + 'px';
     catCursor.style.top  = e.clientY + 'px';
-    catCursor.style.display = 'block';
+    catCursor.classList.add('visible');
     hoverDir = null;
     return;
   }
 
   // Off card — cancel any pending pill, show arrow or ×
   clearTimeout(pillTimer); pillTimer = null;
-  cursorWrap.style.display = 'none';
+  if (glassHasLabel) {
+    // Keep the pill tracking the mouse during the grace window — otherwise it
+    // freezes at the object's edge and the × pops up somewhere else entirely
+    // once the grace period resolves, instead of a continuous handoff.
+    showGlassLabel(e.clientX, e.clientY, fp.confidential ? 'Confidential' : 'View Project →', !!fp.confidential);
+    armPillLeaveGrace();
+    return;
+  }
+  hideGlassCursor();
   hoverDir = arrowDir;
-  const ARROW_CHARS = { left:'←', right:'→', up:'↑', down:'↓', 'up-left':'↖', 'up-right':'↗', 'down-right':'↘', 'down-left':'↙' };
-  catCursor.textContent = arrowDir ? ARROW_CHARS[arrowDir] : '+';
-  catCursor.style.transform = arrowDir ? 'translate(-50%, -50%)' : 'translate(-50%, -50%) rotate(45deg)';
+  if (arrowDir) {
+    catCursorRotation = shortestRotationTo(ARROW_ANGLES[arrowDir], catCursorRotation);
+    catCursor.textContent = ARROW_GLYPH;
+    catCursor.classList.add('arrow-mode');
+    catCursor.style.transform = `translate(-50%, -50%) rotate(${catCursorRotation}deg)`;
+  } else {
+    catCursor.textContent = '+';
+    catCursor.classList.remove('arrow-mode');
+    catCursor.style.transform = 'translate(-50%, -50%) rotate(45deg)';
+  }
   catCursor.style.left    = e.clientX + 'px';
   catCursor.style.top     = e.clientY + 'px';
-  catCursor.style.display = 'block';
+  catCursor.classList.add('visible');
+}
+
+document.addEventListener('mousemove', e => {
+  lastMouse = { clientX: e.clientX, clientY: e.clientY };
+  updateCursor(lastMouse);
 });
 
 clip.addEventListener('click', e => {
@@ -886,39 +1398,38 @@ clip.addEventListener('click', e => {
     const { tx, ty, scale } = getPos();
     const cx = (e.clientX - r.left - tx) / scale;
     const cy = (e.clientY - r.top  - ty) / scale;
+    // Clicking anywhere in the grid zooms into the nearest card — including the
+    // gaps between cards — instead of requiring a precise hit on the card itself.
     const col = Math.floor(cx / (cardW+GAP));
     const row = Math.floor(cy / (cardH+VGAP));
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
-    if ((cx - col*(cardW+GAP)) > cardW || (cy - row*(cardH+VGAP)) > cardH) return;
     const idx = row * COLS + col;
     if (idx < projects.length) zoomToGallery(idx);
     return;
   }
-  // Check focused card hit zone
-  const fp2 = projects[focusRow * COLS + focusCol];
-  if (fp2) {
-    const cr2  = canvas.getBoundingClientRect();
-    const cL2  = cr2.left + focusCol * (cardW + GAP) * zoomLevel;
-    const cT2  = cr2.top  + focusRow * (cardH + VGAP) * zoomLevel;
-    const hit  = e.clientX >= cL2 && e.clientX <= cL2 + cardW * zoomLevel &&
-                 e.clientY >= cT2 && e.clientY <= cT2 + cardH * zoomLevel;
-    if (hit) {
-      if (fp2.hasPage && fp2.href) { window.location.href = fp2.href; }
-      // confidential and dead-end cards do nothing on click (stay in place)
-      return;
-    }
+  // Click always does whatever the currently-visible cursor indicates —
+  // no separate hit-testing, no timers. Whatever's on screen is the truth.
+  // Cancel the real <a> overlay's own native navigation here; we decide
+  // below whether to actually navigate (via location.href) or not.
+  e.preventDefault();
+  if (glassHasLabel) {
+    // Pill is showing: a real project navigates; "Confidential" has nowhere
+    // to go, so it zooms back out instead.
+    const fp2 = projects[focusRow * COLS + focusCol];
+    if (fp2 && fp2.hasPage && fp2.href) { goTo(fp2.href); }
+    else { zoomToCatalogue(); }
+    return;
   }
-  // Directional arrow zone → navigate
   if (hoverDir !== null) { navTo(hoverDir); return; }
-  // Gap / exit zone → back to catalogue
+  // × cursor showing (off-card gap, dead-end card, or pending-pill delay) → zoom out
   zoomToCatalogue();
 });
 
 document.addEventListener('mouseleave', () => {
   clearTimeout(pillTimer); pillTimer = null;
-  cursorWrap.style.display  = 'none';
-  catCursor.style.display   = 'none';
-  glassCursor.style.display = 'none';
+  clearTimeout(pillLeaveTimer); pillLeaveTimer = null;
+  hideGlassCursor();
+  catCursor.classList.remove('visible');
 });
 
 document.addEventListener('keydown', e => {
@@ -927,7 +1438,7 @@ document.addEventListener('keydown', e => {
   if (catMode) return;
   const m = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' };
   if (m[e.key]) { navTo(m[e.key]); }
-  if (e.key === 'Enter') { const l = document.getElementById('cl' + (focusRow*COLS + focusCol)); if (l && l.href) window.location.href = l.href; }
+  if (e.key === 'Enter') { const l = document.getElementById('cl' + (focusRow*COLS + focusCol)); if (l && l.href) goTo(l.href); }
 });
 
 // ── Trackpad swipe navigation ─────────────────────────────
@@ -948,6 +1459,7 @@ clip.addEventListener('wheel', e => {
     const tx = Math.round((VW - cW*s) / 2);
     canvas.classList.add('instant');
     canvas.style.transform = `translate(${tx}px,${catScrollY + CAT_TOP_PAD}px) scale(${s})`;
+    pulseScrollBlur(delta); // no-op unless SCROLL_BLUR_MODE is 'scroll-pulse'
     return;
   }
   e.preventDefault();
@@ -973,6 +1485,19 @@ clip.addEventListener('wheel', e => {
   setTimeout(() => { swipeLocked = false; swipeAccX = 0; swipeAccY = 0; }, 900);
 }, { passive: false });
 
+// Project view scrolls natively, which doesn't fire 'mousemove' — so if the user
+// scrolls without moving the mouse, whatever image was under the (now-stationary)
+// cursor keeps showing its old hover text even after scrolling it away. Re-check
+// cursor state on scroll too.
+let pvLastScrollTop = 0;
+if (pvOverlay) {
+  pvOverlay.addEventListener('scroll', () => {
+    if (lastMouse) updateCursor(lastMouse);
+    const st = pvOverlay.scrollTop;
+    pulseScrollBlur(st - pvLastScrollTop); // no-op unless SCROLL_BLUR_MODE is 'scroll-pulse'
+    pvLastScrollTop = st;
+  });
+}
 
 function buildMobileLayout() {
   const container = document.getElementById('mobile-layout');
@@ -1020,13 +1545,23 @@ function init() {
     layoutPv();
   }
 }
-window.addEventListener('resize', init);
+window.addEventListener('resize', () => { init(); positionSlider(false); });
 init();
 setPvMode(true);
+sliderReady = true;
+preloadAlphaMasks();
 
 // ── View toggle listeners ──
-document.getElementById('vt-product').addEventListener('click', () => setPvMode(false));
-document.getElementById('vt-project').addEventListener('click', () => setPvMode(true));
+const _vtProject = document.getElementById('vt-project');
+const _vtProduct = document.getElementById('vt-product');
+const _viewToggle = document.getElementById('view-toggle');
+
+_vtProduct.addEventListener('click', () => setPvMode(false));
+_vtProject.addEventListener('click', () => setPvMode(true));
+
+_vtProject.addEventListener('mouseenter', () => positionSlider(true, _vtProject));
+_vtProduct.addEventListener('mouseenter', () => positionSlider(true, _vtProduct));
+_viewToggle.addEventListener('mouseleave', () => positionSlider(true));
 
 // ── Gallery | Catalogue toggle ──
 

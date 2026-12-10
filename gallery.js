@@ -81,13 +81,18 @@
     });
     partyObs.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] });
 
-    // Close — top right
+    // Close — top right, glass pill matching the site's pill toggles
+    // (23px tall, 11px side padding, 20px in from the white area's corner)
     var closeBtn = mk('div',
-      'position:absolute;top:9px;right:24px;cursor:pointer;z-index:10;user-select:none;',
+      'position:absolute;top:20px;right:20px;cursor:pointer;z-index:10;user-select:none;' +
+      'height:23px;display:flex;align-items:center;padding:0 11px;box-sizing:border-box;' +
+      'background:rgba(236,236,236,0.6);border:1px solid #d1d1d1;border-radius:100px;' +
+      'backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);' +
+      'font-size:12px;line-height:1;color:rgba(0,0,0,0.45);transition:color 0.15s ease;',
       'Close'
     );
-    closeBtn.addEventListener('mouseenter', function () { closeBtn.style.opacity = '0.45'; });
-    closeBtn.addEventListener('mouseleave', function () { closeBtn.style.opacity = '1';    });
+    closeBtn.addEventListener('mouseenter', function () { closeBtn.style.color = '#000'; });
+    closeBtn.addEventListener('mouseleave', function () { closeBtn.style.color = 'rgba(0,0,0,0.45)'; });
     closeBtn.onclick = close;
     overlay.appendChild(closeBtn);
 
@@ -452,12 +457,19 @@
     scrollEl.scrollTop = scrollEl._savedScrollTop || 0;
     setTimeout(function () { overlay.style.display = 'none'; }, 200);
     if (galCursor) galCursor.style.display = 'none';
+    // Let the page react to the gallery closing (e.g. sync the Case Study /
+    // Gallery pill and land the page on the image that was being viewed)
+    if (typeof window.onGalleryClose === 'function') window.onGalleryClose(curIdx);
   }
 
   // ── Wire up page image clicks ─────────────────────────────────────────
   function wireUp() {
     var imgs = window.GALLERY_IMAGES;
     if (!imgs || !imgs.length) return;
+
+    // Pages with a Case Study / Gallery pill set this flag: the pill is the
+    // only way into the gallery, so images are not clickable.
+    if (window.GALLERY_TOGGLE_MODE) return;
 
     var srcMap = {};
     imgs.forEach(function (img, i) { srcMap[norm(img.src)] = i; });
