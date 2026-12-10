@@ -439,13 +439,13 @@ body, body * { cursor: none !important; }
   <div id="pv-overlay">
     <div id="pv-grid"></div>
   </div>
-  <!-- Bottom-edge blur — always visible in the Product catalogue + Project view, hidden in the zoomed-in object view -->
+  <!-- Bottom-edge blur — shows while scrolling the Product catalogue + Project view, fades out when still -->
   <div id="scroll-blur" style="
     position:absolute;bottom:0;left:0;right:0;height:180px;
     backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
     -webkit-mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
     mask-image:linear-gradient(to bottom,transparent 0%,black 55%);
-    opacity:0.6;pointer-events:none;z-index:450;
+    opacity:0;pointer-events:none;z-index:450;
     transition:opacity 0.3s ease;
   "></div>
 </div>
@@ -577,9 +577,11 @@ function armPillLeaveGrace() {
 // UNDECIDED: whether this should be constantly visible, or pulse in on scroll and
 // fade back out (like the original project-page effect). Not sure which reads
 // better yet — pick whichever, or try both and compare. Just flip the mode below.
-const SCROLL_BLUR_MODE = 'always'; // 'always' or 'scroll-pulse'
+// 'while-scrolling': the same blur as 'always', but only while the page is moving —
+// it fades out once scrolling stops, so a still page has no blur.
+const SCROLL_BLUR_MODE = 'while-scrolling'; // 'always', 'while-scrolling' or 'scroll-pulse'
 
-// Used in 'always' mode:
+// Used in 'always' and 'while-scrolling' modes:
 const SCROLL_BLUR_OPACITY   = 0.6;   // placeholder — tune live
 
 // Used in 'scroll-pulse' mode:
@@ -596,16 +598,21 @@ function setScrollBlurVisible(visible) {
   scrollBlurActiveView = visible;
   if (SCROLL_BLUR_MODE === 'always') {
     scrollBlur.style.opacity = visible ? SCROLL_BLUR_OPACITY : 0;
-  } else if (!visible) {
-    scrollBlur.style.opacity = 0; // always hidden outside catalogue/Project view, any mode
+  } else if (!visible || SCROLL_BLUR_MODE === 'while-scrolling') {
+    scrollBlur.style.opacity = 0; // hidden at rest (and always outside catalogue/Project view)
   }
 }
 
 function pulseScrollBlur(delta) {
-  if (SCROLL_BLUR_MODE !== 'scroll-pulse' || !scrollBlurActiveView) return;
-  if (!scrollBlur || Math.abs(delta) < SCROLL_BLUR_MIN_DELTA) return;
-  scrollBlur.style.transition = 'none';
-  scrollBlur.style.opacity = Math.min(Math.abs(delta) * SCROLL_BLUR_INTENSITY, SCROLL_BLUR_MAX).toFixed(3);
+  if (SCROLL_BLUR_MODE === 'always' || !scrollBlurActiveView) return;
+  if (!scrollBlur || Math.abs(delta) < (SCROLL_BLUR_MODE === 'while-scrolling' ? 1 : SCROLL_BLUR_MIN_DELTA)) return;
+  if (SCROLL_BLUR_MODE === 'while-scrolling') {
+    scrollBlur.style.transition = 'opacity 0.15s ease';
+    scrollBlur.style.opacity = String(SCROLL_BLUR_OPACITY);
+  } else {
+    scrollBlur.style.transition = 'none';
+    scrollBlur.style.opacity = Math.min(Math.abs(delta) * SCROLL_BLUR_INTENSITY, SCROLL_BLUR_MAX).toFixed(3);
+  }
   clearTimeout(scrollBlurDecayTimer);
   scrollBlurDecayTimer = setTimeout(() => {
     scrollBlur.style.transition = 'opacity ' + SCROLL_BLUR_FADE_MS + 'ms ease';
