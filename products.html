@@ -119,7 +119,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   position: absolute;
   top: 0; left: 0;
   overflow: hidden;
-  background-size: calc(100% + 4px) calc(100% + 4px);
+  background-size: cover; /* crop to the frame, never stretch */
   background-repeat: no-repeat;
   background-position: center;
   background-color: transparent;
@@ -401,7 +401,7 @@ body, body * { cursor: none !important; }
   position: relative;
     overflow: hidden;
     background-color: #ffffff;
-    background-size: calc(100% + 4px) calc(100% + 4px);
+    background-size: cover; /* crop to the frame, never stretch */
     background-position: center;
     background-repeat: no-repeat;
     display: block;
@@ -482,10 +482,11 @@ const projects = (SITE.products || []).map(p => {
 const ROWS = Math.max(1, Math.ceil(projects.length / COLS));
 
 // Project view: each featured image is placed on a 12-column grid by the CMS.
-// row/col are 1-based; w = columns wide (2–6); shape: v (4:5), h (5:4), sq (1:1);
-// align: 'top' or 'bottom' within its row. Vertical and horizontal share the
-// same dimensions, just turned 90°.
-const PV_SHAPE_RATIO = { v: 5/4, h: 4/5, sq: 1 }; // height / width
+// row/col are 1-based; w = columns wide (2–6); shape: v (4:5), h (342:224), sq (1:1);
+// align: 'top' or 'bottom' within its row. Every image is cropped to its shape.
+// Horizontal is the original Project view shape (342 × 224) — a bit shorter than
+// a turned vertical, which read too tall.
+const PV_SHAPE_RATIO = { v: 5/4, h: 224/342, sq: 1 }; // height / width
 const pvImages = (SITE.featured || []).map(p => ({
   src: p.src, hover: p.hover || p.src, name: cmsEsc(p.name), client: cmsEsc(p.client), year: cmsEsc(p.year),
   href: p.project && (SITE.projects || {})[p.project] ? cmsProjectUrl(p.project) : null,

@@ -1072,7 +1072,7 @@ function renderProjectView(main) {
 //  PROJECT VIEW LAYOUT BOARD — 12-column grid, drag to place
 //  featured item: { row, col, w (2–6), shape: v|h|sq, align: top|bottom }
 // ═══════════════════════════════════════════════════════════════════
-const PV_RATIO = { v: '4/5', h: '5/4', sq: '1/1' };
+const PV_RATIO = { v: '4/5', h: '342/224', sq: '1/1' };
 function pvClash(feat, me, row, col, w) {
   if (col < 1 || col + w - 1 > 12) return true;
   return feat.some(o => o !== me && +o.row === row && col < +o.col + +o.w && +o.col < col + w);
