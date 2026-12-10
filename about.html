@@ -1913,7 +1913,16 @@ async function capture() {
     const r = clip.getBoundingClientRect();
     const clipColor = getComputedStyle(clip).backgroundColor;
     if (btn) btn.textContent = label; // the button shows normally in the picture
-    clip.style.background = 'transparent'; // camera (drawn separately) shows through
+    // camera (drawn separately) shows through. The page area normally fades its
+    // colour over 0.8s — switch that off, or it's still white when the picture is
+    // taken and hides the camera (that's why phones captured no camera).
+    clip.style.transition = 'none';
+    clip.style.background = 'transparent';
+    // the page's grey background would paint over the camera too (the grey frame
+    // strips have their own colour, and the frame colour is filled in below)
+    var bodyBg = document.body.style.background;
+    document.body.style.background = 'transparent';
+    clip.offsetHeight;
     var selEl = document.querySelector('.placed-emoji.selected'); if (selEl) selEl.classList.remove('selected'); // no selection box in the picture
     const ui = await lib.domToCanvas(document.body, {
       width: W, height: H, scale: dpr,
@@ -1945,6 +1954,10 @@ async function capture() {
     clip.style.background = clipBg;
     await captureBasic();
   } finally {
+    clip.style.background = clipBg;
+    if (bodyBg !== undefined) document.body.style.background = bodyBg;
+    clip.offsetHeight;
+    clip.style.transition = '';
     if (selEl && selectedEmoji && selectedEmoji.el === selEl) selEl.classList.add('selected');
     if (btn) { btn.disabled = false; btn.textContent = label; }
   }
