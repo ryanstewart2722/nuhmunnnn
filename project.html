@@ -846,14 +846,12 @@ clip.addEventListener('wheel', e => {
   } else {
     swipeBackAcc = 0;
     targetY = clampScroll(targetY + e.deltaY * 1.2);
-    manualOverride = null; // any real scroll input hands control back to the scroll position
   }
 }, { passive: false });
 document.addEventListener('wheel', e => {
   e.preventDefault();
   if (e.stripHandled || Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2) return;
   targetY = clampScroll(targetY + e.deltaY * 1.2);
-  manualOverride = null;
 }, { passive: false });
 // Click-and-drag to scroll strips with a mouse; a drag doesn't count as a click
 (function () {
@@ -881,12 +879,11 @@ clip.addEventListener('touchmove', e => {
   const dy = touchY0 - e.touches[0].clientY;
   touchY0 = e.touches[0].clientY;
   targetY = clampScroll(targetY + dy);
-  manualOverride = null;
 }, { passive:true });
 
 document.addEventListener('keydown', e => {
   const map = { ArrowDown:80, ArrowUp:-80, PageDown:500, PageUp:-500 };
-  if (map[e.key] !== undefined) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); manualOverride = null; }
+  if (map[e.key] !== undefined) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); }
 });
 
 const scrollBlur = document.getElementById('scroll-blur');
@@ -914,7 +911,7 @@ let openMaxH = 800; // updated by layout()
 // on top — currentY is already smoothly lerped by the page's own scroll animation,
 // so a second lerp here would just add lag and make the card chase the scroll
 // instead of tracking it). A click pins it to 0 or 1 and eases toward that target;
-// any subsequent scroll input clears the pin and hands control back to scroll.
+// the pin holds while scrolling and lets go once the scroll position agrees with it.
 let openness = 1;
 let manualOverride = null; // null = follow scroll; 0 or 1 = pinned by a click
 const EASE = 0.14; // placeholder — tune live, only used for the manual-click case
@@ -943,11 +940,15 @@ function updateCardOpenness() {
   } else {
     openness += (manualOverride - openness) * EASE;
     if (Math.abs(manualOverride - openness) < 0.002) openness = manualOverride;
+    // A click keeps the card as the visitor left it while they scroll. Hand control
+    // back to scrolling only once the scroll position agrees (e.g. opened mid-page →
+    // stays open until they scroll back to the top, where it would be open anyway).
+    if (openness === manualOverride && Math.abs(scrollDrivenOpenness() - manualOverride) < 0.01) manualOverride = null;
   }
   applyOpenness(openness);
 }
 
-// ── Main card open/close (click pins; any scroll clears the pin) ──
+// ── Main card open/close (click pins it; the pin lets go once scrolling agrees) ──
 function toggleCard() {
   manualOverride = openness > 0.5 ? 0 : 1;
 }
