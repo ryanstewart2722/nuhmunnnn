@@ -97,6 +97,8 @@ window.SUPABASE = {
         var t = (sec.title || '').toLowerCase();
         sec.layout = /contact/.test(t) ? 'contact' : /client/.test(t) ? 'grid3' : /experience|work/.test(t) ? 'three' : 'two';
       }
+      // Clients starts open unless someone has unticked "Open by default" in the editor
+      if (sec.open == null && /client/i.test(sec.title || '')) sec.open = true;
       if (sec.layout === 'contact') (sec.rows || []).forEach(function (r) {
         if (r.a && !r.b) {
           var v = r.a, h = (r.href || v).toLowerCase();

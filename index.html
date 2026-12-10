@@ -238,8 +238,12 @@ const FS = `
     float thresh = 0.5 + half01 * 0.35;
     // Grain on the cutoff: a big flat area (a plain backdrop) speckles into ink over a
     // few frames instead of flipping all at once in one frame.
-    float n = (hash(vUv * 600.0 + vec2(p * 137.0)) - 0.5) * 0.12;
-    float binary = mix(step(thresh, lumA + n), step(thresh, lumB + n), imgMix);
+    // Fixed in place (not re-randomised each frame) so it never shimmers.
+    float n = (hash(vUv * 600.0) - 0.5) * 0.12;
+    // Slightly soft cutoff: pixels ease between ink and paper over a frame or two
+    // instead of popping, while still reading as hard-edged print.
+    float binary = mix(smoothstep(thresh - 0.03, thresh + 0.03, lumA + n),
+                       smoothstep(thresh - 0.03, thresh + 0.03, lumB + n), imgMix);
     // Ink-on-paper: dark areas print in the incoming image's ink, light stays paper
     vec3 threshed = mix(uInk, uPaper, binary);
 
@@ -466,10 +470,11 @@ function trackCursorSpeed(e) {
   lastMoveT = performance.now(); lastMoveX = e.clientX; lastMoveY = e.clientY;
 }
 
-// 1 when moseying, 0 when flicking
+// Flash amount for a transition (1 = full ink flash)
 function flashAmount() {
-  const t = (cursorSpeed - SLOW_PXMS) / (FAST_PXMS - SLOW_PXMS);
-  return 1 - Math.min(1, Math.max(0, t));
+  // Every transition is the full ink flash, at the same length, however fast the
+  // mouse moves (the fast-sweep plain dissolve is switched off).
+  return 1;
 }
 
 // ── Render ──
