@@ -210,7 +210,11 @@
       // caption bottom-left, level with the Case Study / Gallery pill (which sits
       // bottom-right); the counter goes top-left, opposite Close
       captionEl = mk('div', 'position:absolute;bottom:18px;left:12px;right:200px;' +
-        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:15px;');
+        'white-space:nowrap;overflow:hidden;line-height:15px;' +
+        '-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);');
+      var mq = document.createElement('style');
+      mq.textContent = '@keyframes gal-marquee{0%,12%{transform:translateX(0)}100%{transform:translateX(-50%)}}';
+      document.head.appendChild(mq);
       counterEl = mk('div', 'position:absolute;top:14px;left:12px;line-height:15px;color:rgba(0,0,0,0.45);');
       overlay.appendChild(counterEl);
     } else {
@@ -297,6 +301,26 @@
     });
   }
 
+  // Caption: on phones, a caption too long for its space scrolls (marquee)
+  // instead of being cut off — two copies side by side loop seamlessly.
+  function setCaption(text) {
+    captionEl.textContent = text;
+    if (!PHONE || !text) return;
+    if (captionEl.scrollWidth <= captionEl.clientWidth + 1) {
+      captionEl.style.webkitMaskImage = captionEl.style.maskImage = 'none';
+      return;
+    }
+    captionEl.style.webkitMaskImage = captionEl.style.maskImage = '';
+    captionEl.textContent = '';
+    var track = mk('span', 'display:inline-block;will-change:transform;');
+    var GAP = 40;
+    [0, 1].forEach(function () { track.appendChild(mk('span', 'display:inline-block;padding-right:' + GAP + 'px;', text)); });
+    captionEl.appendChild(track);
+    var dist = track.offsetWidth / 2;          // one copy + gap
+    var secs = Math.max(6, dist / 30);         // ~30px per second
+    track.style.animation = 'gal-marquee ' + secs + 's linear infinite';
+  }
+
   // ── Display update (main image + filmstrip visuals, no scroll) ────────
   function updateDisplay(idx) {
     var img  = images[idx];
@@ -327,7 +351,7 @@
     };
     mainLoader.src = img.src;
 
-    captionEl.textContent = img.caption || '';
+    setCaption(img.caption || '');
     counterEl.textContent = (idx + 1) + '/' + images.length;
 
     thumbEls.forEach(function (t, i) {
