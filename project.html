@@ -762,6 +762,9 @@ function renderBlocks() {
   (P.blocks || []).forEach((b, i) => {
     const fn = RENDER[b.type];
     if (!fn) return;
+    // an empty Behind the Scenes / Carousel strip draws nothing, but its spacing
+    // would still leave a white band (e.g. under the Next Project card)
+    if (b.type === 'strip' && !(b.images || []).some(im => im && im.src)) return;
     const el = h('section', {
       class: 'blk blk-' + b.type + (b.edge ? ' edge' : '') + ((b.type === 'next' ? nextCard(b).dark : b.dark) ? ' dark' : '') +
              (b.align === 'center' ? ' center' : '') + (b.type === 'video' ? ' v-' + (b.layout || 'full') : ''),
