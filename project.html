@@ -400,6 +400,12 @@ body.party #party-toggle { animation:hue-cycle 1.5s linear infinite; opacity:1; 
     background-repeat: no-repeat;
     display: block;
   }
+  .mp-img.mp-ss { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .mp-ss-hint {
+    position: absolute; right: 10px; bottom: 8px; z-index: 3;
+    font-family: ABCAreal, Arial, sans-serif; font-size: 12px; line-height: 15px;
+    color: #fff; mix-blend-mode: difference; white-space: pre; pointer-events: none;
+  }
   .mp-edge { margin: 0 -10px; }
   .mp-edge > .mp-img-cap { padding-left: 10px; padding-right: 10px; }
   .mp-img-cap {
@@ -1090,6 +1096,44 @@ function buildMobileProject() {
     return h('div', null, [img, im && im.caption ? h('p', { class: 'mp-img-cap', text: im.caption }) : null]);
   };
 
+  // Slideshow on phones: tap the right / left half (or swipe) for next / previous,
+  // with the same white flash as desktop. A small hint on the image says so;
+  // after the first tap it just counts (2/4).
+  const makeSS = (list, fw, fh) => {
+    const wrap = makeImg(framed(list[0]), fw, fh);
+    const img = wrap.querySelector('.mp-img');
+    let cap = wrap.querySelector('.mp-img-cap');
+    if (!cap) { cap = h('p', { class: 'mp-img-cap', text: '' }); wrap.appendChild(cap); }
+    img.classList.add('mp-ss');
+    const flash = h('div', { class: 'ss-flash' });
+    const hint = h('div', { class: 'mp-ss-hint', text: 'Tap for Next  1/' + list.length });
+    img.append(flash, hint);
+    let k = 0, x0 = null, y0 = 0;
+    const go = dir => {
+      k = (k + dir + list.length) % list.length;
+      const im = framed(list[k]);
+      img.style.backgroundImage = bgUrl(im.src);
+      img.style.backgroundColor = im.bg || 'transparent';
+      cap.textContent = im.caption || '';
+      hint.textContent = (k + 1) + '/' + list.length;
+      flash.className = 'ss-flash snap';
+      requestAnimationFrame(() => requestAnimationFrame(() => { flash.className = 'ss-flash fade'; }));
+    };
+    let swiped = false;
+    img.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; swiped = false; }, { passive: true });
+    img.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; go(dx < 0 ? 1 : -1); }
+    });
+    img.addEventListener('click', e => {
+      if (swiped) { swiped = false; return; }
+      const r = img.getBoundingClientRect();
+      go(e.clientX - r.left > r.width / 2 ? 1 : -1);
+    });
+    return wrap;
+  };
+
   const mpWidget = h('div', { id: 'mp-widget' });
   const head = h('div', { id: 'mp-widget-header' });
   head.innerHTML = '<div class="card-rule"></div><div class="mp-header"><span class="mp-h-name"></span><span class="mp-h-year"></span><span class="mp-h-client"></span><button class="h-toggle rot-x closed" id="mp-toggle">&#215;</button></div>';
@@ -1134,7 +1178,9 @@ function buildMobileProject() {
   let next = null;
   (P.blocks || []).forEach(b => {
     const ims = b.images || [];
-    if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(framed(ims[0]), 709, 906));
+    if (b.type === 'single-slideshow' && ims.length > 1) imgs.appendChild(makeSS(ims, 709, 906));
+    else if (b.type === 'full-slideshow' && ims.length > 1) { const c = makeSS(ims, 1398, 906); if (b.edge) c.classList.add('mp-edge'); imgs.appendChild(c); }
+    else if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(framed(ims[0]), 709, 906));
     else if (b.type === 'full' || b.type === 'full-slideshow') { const c = makeImg(framed(ims[0]), b.type === 'full' ? 1418 : 1398, b.type === 'full' ? 726 : 906); if (b.edge) c.classList.add('mp-edge'); imgs.appendChild(c); }
     else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(framed(im), 709, 906)));
     else if (b.type === 'text') imgs.appendChild(h('div', { class: 'mp-text' }, paras(b.text)));
