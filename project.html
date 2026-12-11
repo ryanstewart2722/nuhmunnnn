@@ -1051,8 +1051,9 @@ function initSlideshows() {
       cursor.style.display = 'block';
       cursor.style.left = e.clientX + 'px';
       cursor.style.top = e.clientY + 'px';
+      cursor.classList.add('visible'); // fades/scales in (the pill was stuck at opacity 0 without this)
     });
-    slot.addEventListener('mouseleave', () => { cursor.style.display = 'none'; });
+    slot.addEventListener('mouseleave', () => { cursor.classList.remove('visible'); });
   });
 }
 
