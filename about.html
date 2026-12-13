@@ -537,7 +537,7 @@ const card       = document.getElementById('about-card');
     };
     const rows = (sec.rows || []).filter(r => (r.a || '').trim() || (r.b || '').trim() || (r.c || '').trim()).map(r => {
       const href = linkOf(r.href);
-      if (layout === 'two' && isCredits) return cell(r.a, href) + '<div class="s23 cr">' + creditNames(r.b) + '</div>';
+      if (layout === 'two' && isCredits) return cell(({ design: 'Site Design', dev: 'Development' })[(r.a || '').trim().toLowerCase()] || r.a, href) +'<div class="s23 cr">' + creditNames(r.b) + '</div>';
       if (layout === 'grid3') return cell(r.a, href);
       if (layout === 'contact') return '<div>' + e(r.a) + '</div>' + cell(r.b, href || linkOf(r.b), 's23');
       if (layout === 'three') return cell(r.a, href) + '<div>' + e(r.c || '') + '</div><div class="c3">' + e(r.b) + '</div>';
