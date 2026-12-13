@@ -268,6 +268,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 .rows > .c3 { padding-right: 0; white-space: nowrap; overflow-wrap: normal; }
 .rows > .s12 { grid-column: 1 / span 2; }
 .rows > .s23 { grid-column: 2 / span 2; padding-right: 0; }
+.rows > .cr { overflow-wrap: normal; }
 .rows a { color: inherit; text-decoration: none; transition: opacity 0.2s; }
 .rows a:hover { opacity: 0.45; }
 
@@ -523,8 +524,20 @@ const card       = document.getElementById('about-card');
       return '<a' + c + ' href="' + e(href) + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + e(text) + '</a>';
     };
     const layout = sec.layout || 'two';
+    // Credits: the names start in the middle column (long name lists fit), Ryan Stewart is
+    // listed first in each row and links to his site
+    const isCredits = /^\s*credits\s*$/i.test(sec.title || '');
+    const RYAN = 'Ryan Stewart', RYAN_URL = 'https://ryanforprez.org';
+    const creditNames = text => {
+      const names = (text || '').split(',').map(s => s.trim()).filter(Boolean);
+      const i = names.findIndex(n => n.toLowerCase() === RYAN.toLowerCase());
+      if (i > 0) names.unshift(names.splice(i, 1)[0]);
+      return names.map(n => n.toLowerCase() === RYAN.toLowerCase()
+        ? '<a href="' + RYAN_URL + '" target="_blank" rel="noopener">' + e(n) + '</a>' : e(n)).join(', ');
+    };
     const rows = (sec.rows || []).filter(r => (r.a || '').trim() || (r.b || '').trim() || (r.c || '').trim()).map(r => {
       const href = linkOf(r.href);
+      if (layout === 'two' && isCredits) return cell(r.a, href) + '<div class="s23 cr">' + creditNames(r.b) + '</div>';
       if (layout === 'grid3') return cell(r.a, href);
       if (layout === 'contact') return '<div>' + e(r.a) + '</div>' + cell(r.b, href || linkOf(r.b), 's23');
       if (layout === 'three') return cell(r.a, href) + '<div>' + e(r.c || '') + '</div><div class="c3">' + e(r.b) + '</div>';
