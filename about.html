@@ -532,7 +532,9 @@ const card       = document.getElementById('about-card');
       const names = (text || '').split(',').map(s => s.trim()).filter(Boolean);
       const i = names.findIndex(n => n.toLowerCase() === RYAN.toLowerCase());
       if (i > 0) names.unshift(names.splice(i, 1)[0]);
-      const LINKS = { 'ryan stewart': RYAN_URL, 'abc areal': 'https://abcdinamo.com/typefaces/areal' };
+      const AREAL = 'https://abcdinamo.com/typefaces/areal';
+      if (/^\s*abc areal\b/i.test(text || '')) return '<a href="' + AREAL + '" target="_blank" rel="noopener">' + e(text.trim()) + '</a>';
+      const LINKS = { 'ryan stewart': RYAN_URL, 'abc areal': AREAL };
       return names.map(n => LINKS[n.toLowerCase()]
         ? '<a href="' + LINKS[n.toLowerCase()] + '" target="_blank" rel="noopener">' + e(n) + '</a>' : e(n)).join(', ');
     };
