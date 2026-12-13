@@ -200,13 +200,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 }
 #emoji-grid {
   height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
-  display: grid; grid-template-columns: repeat(10, 1fr); grid-auto-rows: 52px;
+  display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: 52px;
   padding: 6px 0 40px;
 }
 #emoji-grid::-webkit-scrollbar { display: none; }
 .emoji-item {
   display: flex; align-items: center; justify-content: center;
-  font-size: 36px; line-height: 1; border-radius: 8px;
+  font-size: 36px; line-height: 1; border-radius: 8px; min-width: 0;
   transition: background 0.1s, transform 0.12s ease;
 }
 .emoji-item:hover { background: rgba(0,0,0,0.05); transform: scale(1.08); }
@@ -374,7 +374,7 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   #about-card.card-min #about-scroll { padding-bottom: 2px; }
   .rows > .c3 { white-space: normal; overflow-wrap: anywhere; } /* narrow card: a long role wraps instead of running off */
   #emoji-panel { height: 260px; }
-  #emoji-grid { grid-template-columns: repeat(7, 1fr); }
+  #emoji-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
@@ -1275,9 +1275,17 @@ function buildPicker(cat) {
   currentCat = cat;
   renderGrid(cat === 'Frequent' ? frequentList() : EMOJI_CATS[cat]);
 }
+// Some emoji in the lists (skin tone / gender variants) don't exist on every device and
+// draw as two or three glyphs side by side — those are left out of the picker.
+const emojiFits = (() => {
+  const ctx = document.createElement('canvas').getContext('2d'), cache = {};
+  ctx.font = '36px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  const one = ctx.measureText('😀').width || 36;
+  return ch => (ch in cache) ? cache[ch] : (cache[ch] = ctx.measureText(ch).width <= one * 1.3);
+})();
 function renderGrid(list) {
   emojiGrid.innerHTML = '';
-  list.forEach(ch => {
+  list.filter(emojiFits).forEach(ch => {
     const span = document.createElement('span');
     span.className = 'emoji-item';
     span.textContent = ch;
