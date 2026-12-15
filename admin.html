@@ -44,6 +44,7 @@ input, textarea, select { background: transparent; border: 0; outline: 0; }
 #login-card .brand { font-size: 16px; }
 #login-card .pill { justify-content: center; padding: 8px 12px; }
 #login-msg { line-height: 1.45; }
+#login-card .login-links a { color: inherit; font-size: 11px; }
 
 /* ── Main workspace ── */
 #main { position: absolute; top: 44px; left: 15px; right: 15px; bottom: 15px; display: flex; gap: 10px; }
@@ -281,11 +282,19 @@ select.box { appearance: none; -webkit-appearance: none; background: #fff url("d
 <div id="login" hidden>
   <form id="login-card">
     <div class="brand">Naman Nanda <span class="muted">Editor</span></div>
-    <p class="muted" id="login-msg">Sign in with your email and password. No password yet? Leave it blank and we’ll email you a link; once you’re in, use “Set password”.</p>
-    <input class="box" id="login-email" type="email" placeholder="name@example.com" autocomplete="email" required>
-    <input class="box" id="login-pass" type="password" placeholder="Password (if you’ve set one)" autocomplete="current-password">
-    <button class="pill primary" id="login-btn" type="submit">Sign in</button>
-    <a class="muted" href="/admin?view=1" style="text-align:center">Just looking? Open view-only</a>
+    <p class="muted" id="login-msg">Sign in with your email.</p>
+    <input class="box" id="login-email" type="email" placeholder="name@example.com" autocomplete="username" required>
+    <div id="login-step2" hidden style="display:flex;flex-direction:column;gap:12px">
+      <input class="box" id="login-pass" type="password" placeholder="Password" autocomplete="current-password">
+      <input class="box" id="login-pass2" type="password" placeholder="Type the password again" autocomplete="new-password">
+      <input class="box" id="login-code" type="password" placeholder="Setup code" autocomplete="off">
+    </div>
+    <button class="pill primary" id="login-btn" type="submit">Continue</button>
+    <div class="login-links muted" style="display:flex;justify-content:space-between;gap:10px">
+      <a href="#" id="login-back" hidden>Use a different email</a>
+      <a href="#" id="login-link" hidden>Email me a link instead</a>
+      <a href="/admin?view=1" id="login-view">Just looking? Open view-only</a>
+    </div>
   </form>
 </div>
 
@@ -326,26 +335,69 @@ const sb = window.supabase && window.SUPABASE
 async function signedIn() {
   const { data: { session } } = await sb.auth.getSession();
   if (session) return session;
+  // Sign-in in two steps: email first, then either the password, or (first time,
+  // no password yet) Set password with the setup code. Only emails in the editors
+  // table get past step 1, and the editor never creates accounts.
   const box = $('#login'); box.hidden = false;
   const form = $('#login-card'), msg = $('#login-msg'), btn = $('#login-btn');
+  const emailIn = $('#login-email'), step2 = $('#login-step2');
+  const pass = $('#login-pass'), pass2 = $('#login-pass2'), code = $('#login-code');
+  const back = $('#login-back'), link = $('#login-link');
+  let mode = 'email'; // email → password | setup
+  const show = (m, text) => {
+    mode = m; msg.textContent = text;
+    const two = m !== 'email';
+    step2.hidden = !two; step2.style.display = two ? 'flex' : 'none';
+    emailIn.readOnly = two; back.hidden = !two;
+    pass2.hidden = code.hidden = m !== 'setup';
+    link.hidden = m !== 'password';
+    pass.autocomplete = m === 'setup' ? 'new-password' : 'current-password';
+    pass.placeholder = m === 'setup' ? 'New password (8+ characters)' : 'Password';
+    btn.textContent = m === 'email' ? 'Continue' : m === 'setup' ? 'Set password and sign in' : 'Sign in';
+    if (two) setTimeout(() => pass.focus(), 0);
+  };
+  show('email', 'Sign in with your email.');
+  back.onclick = e => { e.preventDefault(); pass.value = pass2.value = code.value = ''; show('email', 'Sign in with your email.'); emailIn.focus(); };
+  link.onclick = async e => {
+    e.preventDefault();
+    msg.textContent = 'Sending…';
+    const { error } = await sb.auth.signInWithOtp({ email: emailIn.value.trim(), options: { shouldCreateUser: false, emailRedirectTo: location.origin + '/admin' } });
+    msg.textContent = error
+      ? 'That didn’t work: ' + error.message + (/rate limit/i.test(error.message) ? '. Too many sign-in emails this hour. Use your password, or wait a bit.' : '')
+      : 'Check your email and click the link from Supabase to finish signing in.';
+  };
   form.onsubmit = async e => {
     e.preventDefault();
-    const email = $('#login-email').value.trim(), pass = $('#login-pass').value;
+    const email = emailIn.value.trim();
     btn.disabled = true;
-    if (pass) {
-      // Password sign-in: no email sent, so the email limit doesn't apply
+    try {
+      if (mode === 'email') {
+        msg.textContent = 'Checking…';
+        const { data: status, error } = await sb.rpc('editor_status', { p_email: email });
+        if (error) { show('password', 'Enter your password.'); return; } // helper not set up yet: plain password sign-in
+        if (status === 'has_password') show('password', 'Enter your password.');
+        else if (status === 'needs_password') show('setup', 'No password yet: set one now. You’ll also need the setup code Ryan gave you.');
+        else if (status === 'no_account') msg.textContent = 'There’s no editor account for this email yet. Ask Ryan to add it in Supabase.';
+        else msg.textContent = 'This email can’t sign in here. Only Naman and Ryan can edit the site.';
+        return;
+      }
+      if (mode === 'setup') {
+        if (pass.value.length < 8) { msg.textContent = 'Too short: use at least 8 characters.'; return; }
+        if (pass.value !== pass2.value) { msg.textContent = 'Those passwords didn’t match. Try again.'; return; }
+        msg.textContent = 'Saving…';
+        const { data: r, error } = await sb.rpc('editor_set_first_password', { p_email: email, p_password: pass.value, p_code: code.value });
+        if (error || r !== 'ok') {
+          msg.textContent = ({ bad_code: 'That setup code isn’t right.', locked: 'Too many wrong setup codes. Ask Ryan to reset the code.', already_set: 'This email already has a password. Use it to sign in.', too_short: 'Too short: use at least 8 characters.' })[r]
+            || 'That didn’t work' + (error ? ': ' + error.message : '') + '.';
+          if (r === 'already_set') show('password', 'Enter your password.');
+          return;
+        }
+      }
       msg.textContent = 'Signing in…';
-      const { error } = await sb.auth.signInWithPassword({ email, password: pass });
-      btn.disabled = false;
-      if (error) msg.textContent = 'That didn’t work: ' + error.message + '. No password yet? Leave it blank to get an email link.';
-      return; // success: onAuthStateChange below finishes sign-in
-    }
-    msg.textContent = 'Sending…';
-    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/admin' } });
-    btn.disabled = false;
-    msg.textContent = error
-      ? 'That didn’t work: ' + error.message + (/rate limit/i.test(error.message) ? '. Too many sign-in emails this hour — wait a bit, use your password, or open view-only (link below).' : '. Only Naman and Ryan can sign in here.')
-      : 'Check your email and click the link from Supabase to finish signing in. Then use “Set password” so you won’t need emails again.';
+      const { error } = await sb.auth.signInWithPassword({ email, password: pass.value });
+      if (error) msg.textContent = 'That didn’t work: ' + error.message + '.';
+      // success: onAuthStateChange below finishes sign-in
+    } finally { btn.disabled = false; }
   };
   return new Promise(res => sb.auth.onAuthStateChange((ev, s) => { if (s) { box.hidden = true; res(s); } }));
 }
@@ -1336,6 +1388,7 @@ function renderAbout(main) {
         const { error } = await sb.auth.updateUser({ password: p1.value });
         go.disabled = false;
         if (error) { note.textContent = 'Couldn’t set it: ' + error.message; return; }
+        await sb.rpc('editor_mark_password_set').then(() => {}, () => {});
         box.remove(); toast('Password set. Next time, sign in with your email and password.');
       };
       box.appendChild(form); document.body.appendChild(box); p1.focus();
