@@ -281,9 +281,11 @@ select.box { appearance: none; -webkit-appearance: none; background: #fff url("d
 <div id="login" hidden>
   <form id="login-card">
     <div class="brand">Naman Nanda <span class="muted">Editor</span></div>
-    <p class="muted" id="login-msg">Sign in with your email. We’ll send you a link — no password needed.</p>
+    <p class="muted" id="login-msg">Sign in with your email and password. No password yet? Leave it blank and we’ll email you a link; once you’re in, use “Set password”.</p>
     <input class="box" id="login-email" type="email" placeholder="name@example.com" autocomplete="email" required>
-    <button class="pill primary" id="login-btn" type="submit">Email me a sign-in link</button>
+    <input class="box" id="login-pass" type="password" placeholder="Password (if you’ve set one)" autocomplete="current-password">
+    <button class="pill primary" id="login-btn" type="submit">Sign in</button>
+    <a class="muted" href="/admin?view=1" style="text-align:center">Just looking? Open view-only</a>
   </form>
 </div>
 
@@ -328,15 +330,33 @@ async function signedIn() {
   const form = $('#login-card'), msg = $('#login-msg'), btn = $('#login-btn');
   form.onsubmit = async e => {
     e.preventDefault();
-    btn.disabled = true; msg.textContent = 'Sending…';
-    const { error } = await sb.auth.signInWithOtp({ email: $('#login-email').value.trim(), options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/admin' } });
+    const email = $('#login-email').value.trim(), pass = $('#login-pass').value;
+    btn.disabled = true;
+    if (pass) {
+      // Password sign-in: no email sent, so the email limit doesn't apply
+      msg.textContent = 'Signing in…';
+      const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+      btn.disabled = false;
+      if (error) msg.textContent = 'That didn’t work: ' + error.message + '. No password yet? Leave it blank to get an email link.';
+      return; // success: onAuthStateChange below finishes sign-in
+    }
+    msg.textContent = 'Sending…';
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/admin' } });
     btn.disabled = false;
-    msg.textContent = error ? 'That didn’t work: ' + error.message + '. Only Naman and Ryan can sign in here.' : 'Check your email and click the link from Supabase to finish signing in.';
+    msg.textContent = error
+      ? 'That didn’t work: ' + error.message + (/rate limit/i.test(error.message) ? '. Too many sign-in emails this hour — wait a bit, use your password, or open view-only (link below).' : '. Only Naman and Ryan can sign in here.')
+      : 'Check your email and click the link from Supabase to finish signing in. Then use “Set password” so you won’t need emails again.';
   };
   return new Promise(res => sb.auth.onAuthStateChange((ev, s) => { if (s) { box.hidden = true; res(s); } }));
 }
 const SupabaseStore = {
   async load() {
+    if (VIEW_ONLY) {
+      const { data: row, error } = await sb.from('site_content').select('data').eq('id', 'published').maybeSingle();
+      if (error) throw error;
+      if (!row) throw new Error('nothing published yet');
+      return { draft: row.data, published: row.data, viewOnly: true };
+    }
     await signedIn();
     const { data: me } = await sb.from('editors').select('email').limit(1);
     if (!me || !me.length) { await sb.auth.signOut(); throw new Error('not-editor'); }
@@ -374,6 +394,8 @@ const SupabaseStore = {
   },
 };
 const USE_SUPABASE = !!sb && !/[?&]local=1\b/.test(location.search);
+// /admin?view=1: look around the editor with the live (published) content, no sign-in, nothing saves
+const VIEW_ONLY = USE_SUPABASE && /[?&]view=1\b/.test(location.search);
 const Store = Object.assign({
   async loadReadOnly() { return (await fetch('/content/site.json', { cache: 'no-store' })).json(); },
 }, USE_SUPABASE ? SupabaseStore : LocalStore);
@@ -1279,6 +1301,12 @@ function renderAbout(main) {
     const r = await Store.load();
     site = r.draft; published = r.published;
     if (window.cmsNormalize) { cmsNormalize(site); cmsNormalize(published); }
+    if (r.viewOnly) {
+      canSave = false;
+      document.body.classList.add('has-banner');
+      const b = $('#banner'); b.classList.add('show');
+      b.innerHTML = 'View only: this is what’s live now. Nothing you change here is saved. <a href="/admin">Sign in to edit</a>';
+    }
   } catch (e) {
     canSave = false;
     site = await Store.loadReadOnly(); if (window.cmsNormalize) cmsNormalize(site); published = clone(site);
@@ -1291,6 +1319,27 @@ function renderAbout(main) {
   }
   if (USE_SUPABASE && canSave) {
     $('#top .right').prepend(el('button', { class: 'pill', title: 'Sign out', onclick: async () => { await saveNow(); await sb.auth.signOut(); location.reload(); } }, 'Sign out'));
+    // Each editor sets (or changes) their own password, so sign-in doesn't need an email
+    $('#top .right').prepend(el('button', { class: 'pill', title: 'Set or change your password', onclick: async () => {
+      const box = el('div', { id: 'login' });
+      const p1 = el('input', { class: 'box', type: 'password', placeholder: 'New password (8+ characters)', autocomplete: 'new-password', required: true, minlength: 8 });
+      const p2 = el('input', { class: 'box', type: 'password', placeholder: 'Type it again', autocomplete: 'new-password', required: true });
+      const note = el('p', { class: 'muted' }, 'Set your own password. Next time, sign in with your email and this password: no email link needed.');
+      const go = el('button', { class: 'pill primary', type: 'submit' }, 'Save password');
+      const cancel = el('button', { class: 'pill', type: 'button', onclick: () => box.remove() }, 'Cancel');
+      const form = el('form', { id: 'login-card' }, el('div', { class: 'brand' }, 'Set password'), note, p1, p2, go, cancel);
+      form.onsubmit = async e => {
+        e.preventDefault();
+        if (p1.value.length < 8) { note.textContent = 'Too short: use at least 8 characters.'; return; }
+        if (p1.value !== p2.value) { note.textContent = 'Those didn’t match. Try again.'; return; }
+        go.disabled = true; note.textContent = 'Saving…';
+        const { error } = await sb.auth.updateUser({ password: p1.value });
+        go.disabled = false;
+        if (error) { note.textContent = 'Couldn’t set it: ' + error.message; return; }
+        box.remove(); toast('Password set. Next time, sign in with your email and password.');
+      };
+      box.appendChild(form); document.body.appendChild(box); p1.focus();
+    } }, 'Set password'));
   }
   site.projectOrder = site.projectOrder || Object.keys(site.projects || {});
   site.products = site.products || []; site.home = site.home || [];
