@@ -40,4 +40,4 @@ One page with two lenses on the same work, so switching is an animation, not a p
 
 ## See
 - Source: [products.html](../../../products.html)
-- Note: the zoomed-in minimap is currently NOT on the page. Ryan said (2026-12-10) leave it off until he checks with Naman.
+- Note: there is no minimap on the zoomed-in view. Ryan decided (2026-12-15) it's gone for good; don't add it back.
