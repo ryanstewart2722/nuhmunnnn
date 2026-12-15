@@ -375,6 +375,19 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   .rows > .c3 { white-space: normal; overflow-wrap: anywhere; } /* narrow card: a long role wraps instead of running off */
   #emoji-panel { height: 260px; }
   #emoji-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  /* Bottom toolbar: a touch smaller on phones so Capture keeps the same 20px gap from the
+     right edge as the left side has. If it still doesn't fit (very narrow phones), the
+     camera + Capture drop to a second line, and the panels, hint and card move up to
+     clear it (body.tb-wrap is set by the TOOLBAR WRAP script). */
+  #toolbar { right: 20px; flex-wrap: wrap; gap: 6px; pointer-events: none; } /* the empty part of the row still lets you draw */
+  #toolbar > .pill { pointer-events: auto; }
+  .pill { padding: 0 8px; gap: 6px; font-size: 11px; }
+  .pill button { font-size: 11px; }
+  #tool-icons { gap: 9px; }
+  #cam-pill { padding: 0 7px; }
+  body.tb-wrap .panel { bottom: 80px; }
+  body.tb-wrap #prompt { bottom: 78px; }
+  body.tb-wrap #about-card { max-height: calc(100% - 86px); }
 }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
@@ -2114,6 +2127,16 @@ async function captureBasic() {
     gc.style.display = 'block';
   });
   document.addEventListener('mouseleave', () => { gc.style.display = 'none'; });
+})();
+</script>
+<script>
+// ═══ TOOLBAR WRAP ═══
+// On very narrow phones the bottom toolbar wraps to two lines; flag it so the
+// panels, hint and About card sit above the second line instead of covering it.
+(function () {
+  const tb = document.getElementById('toolbar');
+  if (!tb || !window.ResizeObserver) return;
+  new ResizeObserver(() => document.body.classList.toggle('tb-wrap', tb.offsetHeight > 30)).observe(tb);
 })();
 </script>
 <script>

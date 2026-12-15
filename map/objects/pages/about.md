@@ -20,6 +20,7 @@ The About page doubles as a toy so it feels like Naman, not a CV.
 - Canvas / Emoji mode switch (also closes the About card): `about.html:624`
 - Emoji keys: D duplicate, `[` `]` layer, Shift for front/back: `about.html:1862`
 - Camera: `about.html:1883`
+- Phone toolbar: slightly smaller buttons so Capture clears the edge; on very narrow phones camera + Capture wrap to a second line and the panels/card move up: `about.html:2133`
 
 ## Connected to
 - **owned-by:** [about-content](../content/about-content.md)
