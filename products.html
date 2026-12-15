@@ -135,9 +135,9 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
 }
 
 /* Meta text
-   Long product/brand names can truncate with "…" in the catalogue grid — this is
-   intentional for now, not a bug, but it's a close margin (some names sit right at
-   the edge of fitting). If longer titles need more room later, adjust one of:
+   Long product/brand names that don't fit scroll sideways (marquee, same motion as
+   the gallery captions) instead of cutting off with "…" — see the NAME MARQUEE script
+   at the end of the page. To give names more room instead, adjust one of:
    - font-size below (smaller text = more characters fit)
    - .m-year's margin-right (less gap = more room for .m-name)
    - COLS/GAP in the JS constants further down (wider cards = more room overall) */
@@ -154,6 +154,13 @@ body.party #party-toggle { animation: hue-cycle 1.5s linear infinite; opacity: 1
   user-select: none; -webkit-user-select: none;
 }
 .card-meta .m-name   { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+/* Names too long for their space scroll sideways: hold, slide left, loop; soft fade at the right edge */
+.m-name.mq { text-overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+          mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
+.m-name .mq-track { display: inline-block; will-change: transform; }
+.m-name .mq-track > span { display: inline-block; padding-right: 40px; }
+@keyframes name-marquee { 0%, 12% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 .card-meta .m-year   { flex: 0 0 auto; margin-right: 14px; }
 .card-meta .m-client { flex: 0 0 auto; }
 
@@ -1715,6 +1722,43 @@ _viewToggle.addEventListener('mouseleave', () => positionSlider(true));
   }
   if (localStorage.getItem(KEY) === '1') { setParty(true); }
   document.getElementById('party-toggle').addEventListener('click', () => setParty(!document.body.classList.contains('party')));
+})();
+</script>
+<script>
+// ═══ NAME MARQUEE ═══
+// A product name that doesn't fit its space scrolls sideways (same motion and speed as
+// the gallery captions) instead of ending in "…". Re-checked whenever a name's box
+// changes size (zoom, view switch, window resize), after it settles.
+(function () {
+  const timers = new WeakMap();
+  function fit(el) {
+    const text = el.dataset.mqText != null ? el.dataset.mqText : el.textContent;
+    el.dataset.mqText = text;
+    el.classList.remove('mq');
+    el.textContent = text;
+    const w = el.clientWidth;
+    if (!w || el.scrollWidth <= w + 1) { el.dataset.mqW = w; return; }
+    el.classList.add('mq');
+    el.textContent = '';
+    const track = document.createElement('span');
+    track.className = 'mq-track';
+    [0, 1].forEach(() => { const s = document.createElement('span'); s.textContent = text; track.appendChild(s); });
+    el.appendChild(track);
+    const secs = Math.max(6, (track.offsetWidth / 2) / 30); // ~30px per second
+    track.style.animation = 'name-marquee ' + secs + 's linear infinite';
+    el.dataset.mqW = el.clientWidth;
+  }
+  const ro = new ResizeObserver(entries => entries.forEach(({ target: el }) => {
+    if (String(el.clientWidth) === el.dataset.mqW) return; // same size: nothing to redo
+    clearTimeout(timers.get(el));
+    timers.set(el, setTimeout(() => fit(el), 180)); // wait for zoom/resize animations to settle
+  }));
+  const watch = root => root.querySelectorAll && root.querySelectorAll('.m-name').forEach(el => { if (!el.dataset.mqWatched) { el.dataset.mqWatched = '1'; ro.observe(el); } });
+  watch(document);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+    if (n.nodeType !== 1) return;
+    if (n.classList && n.classList.contains('m-name')) watch(n.parentNode); else watch(n);
+  }))).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 <script>

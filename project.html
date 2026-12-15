@@ -681,7 +681,8 @@ const RENDER = {
   },
   full(b) {
     const im = (b.images || [])[0];
-    return [slot(framed(im), 1418, 726), cap(im && im.caption, b)];
+    // Same shape as the full-width slideshow (the taller one): every full-width block matches
+    return [slot(framed(im), 1398, 906), cap(im && im.caption, b)];
   },
   'full-slideshow'(b, i) {
     const ims = b.images || [];
@@ -1184,7 +1185,7 @@ function buildMobileProject() {
     if (b.type === 'single-slideshow' && ims.length > 1) imgs.appendChild(makeSS(ims, 709, 906));
     else if (b.type === 'full-slideshow' && ims.length > 1) { const c = makeSS(ims, 1398, 906); if (b.edge) c.classList.add('mp-edge'); imgs.appendChild(c); }
     else if (b.type === 'single' || b.type === 'single-slideshow') imgs.appendChild(makeImg(framed(ims[0]), 709, 906));
-    else if (b.type === 'full' || b.type === 'full-slideshow') { const c = makeImg(framed(ims[0]), b.type === 'full' ? 1418 : 1398, b.type === 'full' ? 726 : 906); if (b.edge) c.classList.add('mp-edge'); imgs.appendChild(c); }
+    else if (b.type === 'full' || b.type === 'full-slideshow') { const c = makeImg(framed(ims[0]), 1398, 906); if (b.edge) c.classList.add('mp-edge'); imgs.appendChild(c); }
     else if (b.type === 'two' || b.type === 'stagger') ims.forEach(im => imgs.appendChild(makeImg(framed(im), 709, 906)));
     else if (b.type === 'text') imgs.appendChild(h('div', { class: 'mp-text' }, paras(b.text)));
     else if (b.type === 'label' && b.text) imgs.appendChild(h('div', { class: 'mp-label', text: b.text }));

@@ -858,7 +858,7 @@ function blockCard(p, b, i) {
 
   if (b.type === 'single' || b.type === 'full') {
     const full = b.type === 'full';
-    body.appendChild(el('div', { class: 'tiles' }, tile(imgs[0] = imgs[0] || emptyImg(), { w: full ? 470 : 200, ratio: imgs[0].w ? null : (full ? '1418/726' : '709/906'), onSet: r => { Object.assign(imgs[0], r); rerender(); } })));
+    body.appendChild(el('div', { class: 'tiles' }, tile(imgs[0] = imgs[0] || emptyImg(), { w: full ? 470 : 200, ratio: imgs[0].w ? null : (full ? '1398/906' : '709/906'), onSet: r => { Object.assign(imgs[0], r); rerender(); } })));
     if (full) body.appendChild(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!b.edge, onchange: e => { b.edge = e.target.checked; changed(); } }), 'Edge to edge (no white margin at the sides)'));
   }
   if (b.type === 'two' || b.type === 'stagger') {

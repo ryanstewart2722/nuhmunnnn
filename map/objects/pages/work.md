@@ -21,6 +21,7 @@ One page with two lenses on the same work, so switching is an animation, not a p
 - Mode pill `#view-toggle` (Project / Object): `products.html:481`
 - Mobile: "−" zoom-out bubble `#m-zoom-out`: `products.html:480`
 - Project links use `cmsProjectUrl(slug)` → `/p/<slug>`
+- Names too long for their space scroll sideways (marquee, same motion as gallery captions), in every mode: `products.html:1728`
 
 ## Connected to
 - **owned-by:** [products](../content/products.md), [featured](../content/featured.md)
@@ -28,7 +29,7 @@ One page with two lenses on the same work, so switching is an animation, not a p
 - **looks-like-but-is-not:** the editor's "Product view" / "Project view" tabs (they edit this page's data, they aren't this page)
 
 ## If you change this
-- **Hits:** both modes (shared grid + cursor code), mobile zoom bubble, the editor's Product/Project view previews
+- **Hits:** name scrolling (re-checks whenever a name's box changes size); both modes (shared grid + cursor code), mobile zoom bubble, the editor's Product/Project view previews
 - **Does not hit:** project pages themselves; the homepage
 
 ## Surfaces
