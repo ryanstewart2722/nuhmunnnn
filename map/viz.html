@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OKF Bundle Viewer</title>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: #0f172a;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+.title strong { font-size: 16px; margin-right: 8px; }
+.muted { color: #64748b; font-size: 12px; }
+.controls { display: flex; gap: 8px; }
+.controls input, .controls select, .controls button {
+  font-size: 13px;
+  padding: 5px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+}
+.controls input { width: 220px; }
+.controls button { cursor: pointer; background: #f1f5f9; }
+.controls button:hover { background: #e2e8f0; }
+
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+#graph {
+  flex: 1 1 60%;
+  background: #fff;
+  border-right: 1px solid #e2e8f0;
+  min-width: 0;
+  position: relative;
+}
+#detail {
+  flex: 0 0 40%;
+  overflow-y: auto;
+  padding: 18px 22px;
+  background: #fff;
+}
+#detail-empty {
+  text-align: center;
+  margin-top: 40px;
+}
+
+.detail-header { margin-bottom: 12px; }
+.detail-header h1 {
+  font-size: 18px;
+  margin: 4px 0 2px;
+  font-weight: 600;
+}
+.type-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+dl.frontmatter {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  row-gap: 4px;
+  column-gap: 12px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+dl.frontmatter dt {
+  color: #64748b;
+  font-weight: 500;
+}
+dl.frontmatter dd { margin: 0; }
+dl.frontmatter a { color: #2563eb; word-break: break-all; }
+
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 4px 2px 0;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+}
+
+hr { border: none; border-top: 1px solid #e2e8f0; margin: 14px 0; }
+
+#detail-body { font-size: 13px; line-height: 1.55; }
+#detail-body h1 {
+  font-size: 16px; margin: 18px 0 6px;
+  padding-bottom: 4px; border-bottom: 1px solid #e2e8f0;
+}
+#detail-body h2 { font-size: 14px; margin: 14px 0 4px; }
+#detail-body h3 { font-size: 13px; margin: 12px 0 4px; }
+#detail-body p { margin: 6px 0; }
+#detail-body code {
+  background: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+}
+#detail-body pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+#detail-body pre code { background: transparent; color: inherit; padding: 0; }
+#detail-body ul, #detail-body ol { padding-left: 22px; margin: 6px 0; }
+#detail-body li { margin: 2px 0; }
+#detail-body table { border-collapse: collapse; margin: 8px 0; }
+#detail-body th, #detail-body td {
+  border: 1px solid #e2e8f0; padding: 4px 8px; font-size: 12px;
+}
+#detail-body a.internal { color: #2563eb; cursor: pointer; }
+#detail-body a.external { color: #2563eb; }
+
+#detail-backlinks { margin-top: 18px; }
+#detail-backlinks h2 { font-size: 13px; color: #64748b; margin-bottom: 6px; }
+#detail-backlinks ul { padding-left: 18px; }
+#detail-backlinks a { color: #2563eb; cursor: pointer; }
+
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <strong id="bundle-name"></strong>
+    <span class="muted">markdown graph</span>
+  </div>
+  <div class="controls">
+    <input id="search" type="search" placeholder="Search title / id / tag">
+    <select id="filter-type">
+      <option value="">All types</option>
+    </select>
+    <select id="layout">
+      <option value="cose">cose (force)</option>
+      <option value="concentric">concentric</option>
+      <option value="breadthfirst">breadth-first</option>
+      <option value="circle">circle</option>
+      <option value="grid">grid</option>
+    </select>
+    <button id="reset">Reset view</button>
+  </div>
+</header>
+
+<main>
+  <section id="graph"></section>
+  <section id="detail">
+    <div id="detail-empty" class="muted">Click a node to see its details.</div>
+    <article id="detail-content" hidden>
+      <header class="detail-header">
+        <span class="type-chip" id="detail-type"></span>
+        <h1 id="detail-title"></h1>
+        <div class="muted" id="detail-id"></div>
+      </header>
+      <dl class="frontmatter">
+        <dt>Description</dt><dd id="detail-description"></dd>
+        <dt>Resource</dt><dd id="detail-resource"></dd>
+        <dt>Tags</dt><dd id="detail-tags"></dd>
+      </dl>
+      <hr>
+      <div id="detail-body"></div>
+      <section id="detail-backlinks" hidden>
+        <h2>Cited by</h2>
+        <ul id="backlinks-list"></ul>
+      </section>
+    </article>
+  </section>
+</main>
+
+<script>
+window.BUNDLE_NAME = "Naman Nanda site map";
+window.BUNDLE = {"nodes": [{"data": {"id": "objects/content/about-content", "label": "About content", "type": "content", "description": "About page content: SITE.about (bio + sections with layouts)", "tags": [], "size": 29, "resource": "objects/content/about-content.md", "color": "#1d4ed8"}}, {"data": {"id": "objects/content/featured", "label": "Featured (Project view)", "type": "content", "description": "Work page Project view items: SITE.featured (image, project, column, row, width)", "tags": [], "size": 33, "resource": "objects/content/featured.md", "color": "#1d4ed8"}}, {"data": {"id": "objects/content/home-slides", "label": "Home slides", "type": "content", "description": "Homepage slides: SITE.home (image, label, optional ink colours)", "tags": [], "size": 29, "resource": "objects/content/home-slides.md", "color": "#1d4ed8"}}, {"data": {"id": "objects/content/products", "label": "Products", "type": "content", "description": "Work page Object view items: SITE.products (name, year, client, image, hover image, linked project)", "tags": [], "size": 31, "resource": "objects/content/products.md", "color": "#1d4ed8"}}, {"data": {"id": "objects/content/projects", "label": "Projects (Case Studies)", "type": "content", "description": "Case studies: SITE.projects[slug] (title, info, blocks, card, hidden) and projectOrder", "tags": [], "size": 33, "resource": "objects/content/projects.md", "color": "#1d4ed8"}}, {"data": {"id": "objects/content/site-content-store", "label": "Content store", "type": "content", "description": "Where content is stored: Supabase site_content draft + published rows, media bucket, and the bundled backup copy", "tags": [], "size": 41, "resource": "objects/content/site-content-store.md", "color": "#1d4ed8"}}, {"data": {"id": "objects/pages/about", "label": "About (`about.html`)", "type": "page", "description": "About page: bio + sections card, Canvas drawing, Emoji Collage, camera capture", "tags": [], "size": 36, "resource": "objects/pages/about.md", "color": "#15803d"}}, {"data": {"id": "objects/pages/editor", "label": "Editor (`admin.html`, at `/admin`)", "type": "page", "description": "The editor / CMS (admin.html at /admin): tabs for Case Studies, Project view, Product view, Home, About", "tags": [], "size": 33, "resource": "objects/pages/editor.md", "color": "#15803d"}}, {"data": {"id": "objects/pages/home", "label": "Home (`index.html`)", "type": "page", "description": "Homepage: full-screen images with the ink-flash threshold; click/tap enters Work", "tags": [], "size": 35, "resource": "objects/pages/home.md", "color": "#15803d"}}, {"data": {"id": "objects/pages/leftover-pages", "label": "Leftover pages", "type": "page", "description": "Old pages still in the folder: project redirects, earlier About versions, homepage experiment", "tags": [], "size": 32, "resource": "objects/pages/leftover-pages.md", "color": "#15803d"}}, {"data": {"id": "objects/pages/project-page", "label": "Project page (`project.html`, served at `/p/<slug>`)", "type": "page", "description": "Case study page (project.html at /p/<slug>): info card + blocks rendered from SITE.projects", "tags": [], "size": 38, "resource": "objects/pages/project-page.md", "color": "#15803d"}}, {"data": {"id": "objects/pages/work", "label": "Work (`products.html`)", "type": "page", "description": "Work page (products.html): Object view grid + Project view, switched by the bottom pill", "tags": [], "size": 38, "resource": "objects/pages/work.md", "color": "#15803d"}}, {"data": {"id": "objects/shared/content-loader", "label": "Content loader (`cms.js`)", "type": "shared", "description": "cms.js: loads published content (or the draft in preview) into window.SITE before each page runs", "tags": [], "size": 38, "resource": "objects/shared/content-loader.md", "color": "#c2410c"}}, {"data": {"id": "objects/shared/dev-server", "label": "Local dev server (`server.js`)", "type": "shared", "description": "server.js: the local preview server (port 8090) and local-mode editor saving", "tags": [], "size": 24, "resource": "objects/shared/dev-server.md", "color": "#c2410c"}}, {"data": {"id": "objects/shared/frame-and-font", "label": "Frame, font and look rules", "type": "shared", "description": "Sitewide look: the four fixed grey strips, ABC Areal font, and image/text rules", "tags": [], "size": 28, "resource": "objects/shared/frame-and-font.md", "color": "#c2410c"}}, {"data": {"id": "objects/shared/gallery", "label": "Gallery (`gallery.js`)", "type": "shared", "description": "gallery.js: full-screen gallery / lightbox on case study pages", "tags": [], "size": 26, "resource": "objects/shared/gallery.md", "color": "#c2410c"}}, {"data": {"id": "objects/shared/page-transition", "label": "Page transition (`page-transition.js`)", "type": "shared", "description": "page-transition.js: fade + blur between pages, and the back-button fix", "tags": [], "size": 34, "resource": "objects/shared/page-transition.md", "color": "#c2410c"}}, {"data": {"id": "objects/shared/status-bar", "label": "Status bar hints (`status.js`)", "type": "shared", "description": "status.js: hover hints shown in the bottom bar", "tags": [], "size": 29, "resource": "objects/shared/status-bar.md", "color": "#c2410c"}}, {"data": {"id": "CONTEXT", "label": "How to walk and keep the map", "type": "untyped", "description": "", "tags": [], "size": 22, "resource": "CONTEXT.md", "color": "#7e22ce"}}, {"data": {"id": "_meta/schema", "label": "Note types", "type": "untyped", "description": "", "tags": [], "size": 16, "resource": "_meta/schema.md", "color": "#7e22ce"}}, {"data": {"id": "effects/CONTEXT", "label": "Before you change it: open these", "type": "untyped", "description": "", "tags": [], "size": 42, "resource": "effects/CONTEXT.md", "color": "#7e22ce"}}, {"data": {"id": "objects/CONTEXT", "label": "Objects: the parts of the site", "type": "untyped", "description": "", "tags": [], "size": 16, "resource": "objects/CONTEXT.md", "color": "#7e22ce"}}, {"data": {"id": "processes/CONTEXT", "label": "Processes: how things move", "type": "untyped", "description": "", "tags": [], "size": 26, "resource": "processes/CONTEXT.md", "color": "#7e22ce"}}, {"data": {"id": "processes/go-live", "label": "go-live", "type": "process", "description": "Code goes live by git push of main in naman-nanda; Vercel project nuhmunnnn serves www.namannanda.com", "tags": [], "size": 26, "resource": "processes/go-live.md", "color": "#b45309"}}, {"data": {"id": "processes/load-content", "label": "load-content", "type": "process", "description": "Page load: cms.js fetches published (or draft in preview), falls back to the bundled copy, normalises, hides hidden projects", "tags": [], "size": 31, "resource": "processes/load-content.md", "color": "#b45309"}}, {"data": {"id": "processes/publish-content", "label": "publish-content", "type": "process", "description": "Editor saves a draft, Publish copies it to the published row, live pages read it on next load", "tags": [], "size": 31, "resource": "processes/publish-content.md", "color": "#b45309"}}], "bodies": {"CONTEXT": "# How to walk and keep the map\n\n## Walk\n1. Start at [AGENTS.md](AGENTS.md). For a change, go to [effects/CONTEXT.md](/effects/CONTEXT.md).\n2. Open only the notes named. Each note says what it is, why, where in the code, and what a change **Hits / Does not hit**.\n3. Follow the **See** link to the real file. If the code and a note disagree, the code wins: fix the note.\n\n## Labels (`universe:` in each note)\n- **live**: in use on the site. Build against these.\n- **leftover**: still in the folder, not the main path (old pages, redirects). Touch only if asked.\n- **ghost**: named but not wired up. Don't build against these.\n\n## Keep it fresh (run from the site folder)\n- After adding or changing notes: `python3 -I map/_tools/index.py map/objects/pages map/objects/shared map/objects/content`\n- Check every link still works: `python3 -I map/_tools/links.py map`\n- Rebuild the picture: `python3 -I map/_tools/links.py map --graph map/graph.jsonl && python3 -I map/_tools/viz.py map/graph.jsonl -o map/viz.html`\n\nA note is `status: verified` only with a date, a commit and line citations. Otherwise `stub` or `stale`.\n\n## Not on the live site\n`map/` is listed in `.vercelignore`, so it never deploys.\n", "_meta/schema": "# Note types\n\n| type | What it is | Lives in | Colour in the picture |\n|---|---|---|---|\n| page | a page a visitor or editor opens | `objects/pages/` | its own colour |\n| shared | a script or rule several pages lean on | `objects/shared/` | its own colour |\n| content | a kind of editable content and where it's stored | `objects/content/` | its own colour |\n| process | a movement that actually happens: publish, page load, go live | `processes/` | its own colour |\n\npage, shared and content notes are object cards, copied from `_templates/object.md` with `type:` set to their cluster, so the picture colours them apart.\n\nFrontmatter: `type`, `cluster`, `universe` (live / leftover / ghost), `status` (stub / verified / stale), `entity` (the owning file), `description`.\n", "effects/CONTEXT": "# Before you change it: open these\n\nCatalog only: it points at notes; the notes hold the detail. If this and a note disagree, fix the note.\n\n| If you're changing… | Open first |\n|---|---|\n| homepage images, flash, colours, mobile autoplay | [home](/objects/pages/home.md), [home-slides](/objects/content/home-slides.md), [content-loader](/objects/shared/content-loader.md) (ink sampler is shared with the editor) |\n| Work page grid, Object/Project toggle, zoom | [work](/objects/pages/work.md), [products](/objects/content/products.md), [featured](/objects/content/featured.md) |\n| a case study's layout, blocks, Next Project, info card | [project-page](/objects/pages/project-page.md), [projects](/objects/content/projects.md) |\n| the gallery | [gallery](/objects/shared/gallery.md), [project-page](/objects/pages/project-page.md) |\n| About card, Credits, Canvas, Emoji, camera | [about](/objects/pages/about.md), [about-content](/objects/content/about-content.md) |\n| anything in the editor | [editor](/objects/pages/editor.md), [site-content-store](/objects/content/site-content-store.md), the page it previews |\n| adding a block type | [editor](/objects/pages/editor.md) (`TYPES`), [project-page](/objects/pages/project-page.md) (`renderBlocks`), [content-loader](/objects/shared/content-loader.md) (`cmsNormalize`) |\n| grey frame, font, image rules | [frame-and-font](/objects/shared/frame-and-font.md): every page separately |\n| page-to-page motion, back button | [page-transition](/objects/shared/page-transition.md) |\n| how content loads or hidden projects | [load-content](/processes/load-content.md), [content-loader](/objects/shared/content-loader.md) |\n| going live, domains, what's public | [go-live](/processes/go-live.md) |\n| old pages / redirects | [leftover-pages](/objects/pages/leftover-pages.md) |\n\n## Pointing in from outside (nothing in the site names these)\n- Ryan's memory notes for this project (rules: image, homepage, mobile, emoji keys; CMS; two copies)\n- Supabase project Naman-Portfolio (dashboard), Vercel project nuhmunnnn, DreamHost DNS for namannanda.com\n- `../portfolio_preview` (Naman's copy): check it for newer work before pushing\n- `.claude/launch.json` (preview server path)\n- Ryan's `/deploy-check` runs `map/_tools/links.py`\n", "objects/CONTEXT": "# Objects: the parts of the site\n\nOne note per part, copied from [_templates/object.md](_templates/object.md). Each cluster has a generated `_index.md` (never edit it by hand).\n\n- [pages](objects/pages/_index.md): what a visitor or editor opens\n- [shared](objects/shared/_index.md): what several pages lean on\n- [content](objects/content/_index.md): what the editor saves and where\n", "objects/content/about-content": "# About content\n\nThe bio and sections (Clients, Awards, Contact, Press, Experience, Credits), each with rows and a layout. Credits labels are renamed by the page on display.\n\n## Why this shape\nPart of the one `SITE` object so the editor saves it in one go.\n\n## Shape\n- `SITE.about`\n\n## Connected to\n- **owned-by:** [site-content-store](/objects/content/site-content-store.md)\n- **joins:** [about](/objects/pages/about.md)\n\n## If you change this\n- **Hits:** the About card\n- **Does not hit:** Credits display rules (in about.html code)\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| editor About tab | writes |\n\n## See\n- Source: [cms.js](../cms.js) (`cmsNormalize`)\n", "objects/content/featured": "# Featured (Project view)\n\nImages placed on the Project view's 12-column grid: image, project, column, row, width, alignment. Kept in sync with case studies.\n\n## Why this shape\nPart of the one `SITE` object so the editor saves it in one go.\n\n## Shape\n- `SITE.featured`\n\n## Connected to\n- **owned-by:** [site-content-store](/objects/content/site-content-store.md)\n- **joins:** [work](/objects/pages/work.md), [projects](/objects/content/projects.md)\n\n## If you change this\n- **Hits:** Project view layout\n- **Does not hit:** Object view\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| editor Project view tab | writes |\n\n## See\n- Source: [cms.js](../cms.js) (`cmsNormalize`)\n", "objects/content/home-slides": "# Home slides\n\nEach homepage image: image, label, and optional ink colours (`hex`, `hex2`); Auto picks them from the image.\n\n## Why this shape\nPart of the one `SITE` object so the editor saves it in one go.\n\n## Shape\n- `SITE.home`\n\n## Connected to\n- **owned-by:** [site-content-store](/objects/content/site-content-store.md)\n- **joins:** [home](/objects/pages/home.md)\n\n## If you change this\n- **Hits:** the homepage and its flash colours\n- **Does not hit:** other pages\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| editor Home tab | writes |\n\n## See\n- Source: [cms.js](../cms.js) (`cmsNormalize`)\n", "objects/content/products": "# Products\n\nEach product on the Object view: name, year, client, image, hover image, and which project it opens (dropdown in the editor).\n\n## Why this shape\nPart of the one `SITE` object so the editor saves it in one go.\n\n## Shape\n- `SITE.products`\n\n## Connected to\n- **owned-by:** [site-content-store](/objects/content/site-content-store.md)\n- **joins:** [work](/objects/pages/work.md)\n\n## If you change this\n- **Hits:** Object view grid and its links\n- **Does not hit:** Project view (that's [featured](/objects/content/featured.md))\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| editor Product view tab | writes |\n\n## See\n- Source: [cms.js](../cms.js) (`cmsNormalize`)\n", "objects/content/projects": "# Projects (Case Studies)\n\nEach case study: title, year, client, description, credits, awards, `blocks` (the page layout), `card` (its Next Project card), `alsoLike`, `hidden`.\n\n## Why this shape\nPart of the one `SITE` object so the editor saves it in one go.\n\n## Shape\n- `SITE.projects / SITE.projectOrder`\n\n## Connected to\n- **owned-by:** [site-content-store](/objects/content/site-content-store.md)\n- **joins:** [project-page](/objects/pages/project-page.md), [work](/objects/pages/work.md) (links), [featured](/objects/content/featured.md)\n\n## If you change this\n- **Hits:** case study pages, Next Project cards on other projects, Work page links\n- **Does not hit:** the homepage\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| editor Case Studies tab | writes |\n\n## See\n- Source: [cms.js](../cms.js) (`cmsNormalize`)\n", "objects/content/site-content-store": "# Content store\n\nAll editable content is one JSON object (`SITE`), kept in two rows: **draft** and **published**.\n\n## Why this shape\nDraft/publish lets Naman work without changing the live site. The bundled copy keeps the site up if Supabase is down.\n\n## Shape\n- Supabase project \"Naman-Portfolio\" (Naman's org; Ryan is Owner). Managed in the supabase.com dashboard, not through Claude's Supabase tool (that's connected to another account)\n- Table `site_content`: rows `draft`, `published` (jsonb). Table `editors`: allowed emails. Bucket `media`: uploads (public read)\n- Visitors can read `published` only\n- Bundled backup: [content/site.js](../content/site.js) and [content/site.json](../content/site.json) (older than the database: Naman's edits live only in Supabase)\n\n## Connected to\n- **owns:** [projects](/objects/content/projects.md), [products](/objects/content/products.md), [featured](/objects/content/featured.md), [home-slides](/objects/content/home-slides.md), [about-content](/objects/content/about-content.md)\n- **joins:** [editor](/objects/pages/editor.md) writes, [content-loader](/objects/shared/content-loader.md) reads\n\n## If you change this\n- **Hits:** every page's content\n- **Does not hit:** page code. Editing `content/site.js` by hand doesn't change the live site while Supabase is up\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| editor | writes |\n| every page | reads published |\n\n## See\n- Source: [cms.js](../cms.js), [admin.html](../admin.html)\n- Ryan's memory note `project_cms`\n", "objects/pages/about": "# About (`about.html`)\n\nBio and info sections in a card, over a play area: **Canvas** (draw), **Emoji Collage**, and a camera **Capture**.\n\n## Why this shape\nThe About page doubles as a toy so it feels like Naman, not a CV.\n\n## Shape\n- Card built from `SITE.about` (bio + sections, each with a layout): `about.html:501`\n- Credits display rules (labels renamed to Site Design / Development, Ryan Stewart first + linked, typeface link) live in code, not content: `about.html:527`\n- Canvas / Emoji mode switch (also closes the About card): `about.html:624`\n- Emoji keys: D duplicate, `[` `]` layer, Shift for front/back: `about.html:1862`\n- Camera: `about.html:1883`\n\n## Connected to\n- **owned-by:** [about-content](/objects/content/about-content.md)\n- **joins:** [status-bar](/objects/shared/status-bar.md), [page-transition](/objects/shared/page-transition.md), [frame-and-font](/objects/shared/frame-and-font.md)\n- **looks-like-but-is-not:** `about-camera.html`, `emoji.html` ([leftover](/objects/pages/leftover-pages.md) earlier versions)\n\n## If you change this\n- **Hits:** Canvas, Emoji, camera and the card all share one page script; mobile layout\n- **Does not hit:** the editor's saved Credits labels (the page renames them on display)\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| visitors | read, draw, capture |\n| editor About tab | writes `SITE.about` |\n\n## See\n- Source: [about.html](../about.html)\n", "objects/pages/editor": "# Editor (`admin.html`, at `/admin`)\n\nWhere Naman (and Ryan) change the site. Also called the CMS or \"the backend\".\n\n## Why this shape\nEverything edits one JSON object (`SITE`), saved as a **draft** and copied to **published** on Publish, so nothing goes live by accident.\n\n## Shape\n- Tabs: Case Studies, Project view, Product view, Home, About: `admin.html:258`\n- Sign-in: email link (Supabase), allowed emails in the `editors` table: `admin.html:332`, `admin.html:341`\n- Save draft / Publish / Discard write `site_content` rows: `admin.html:357`, `admin.html:361`, `admin.html:365`\n- Uploads to the `media` bucket: `admin.html:371`\n- Block types offered: `admin.html:617` (`TYPES`)\n- Live preview = the real page in an iframe with `?draft=1`: `admin.html:676`\n- Hide a case study without deleting it: `admin.html:749`\n- `/admin?local=1` uses the local dev server instead of Supabase: `admin.html:376`\n\n## Connected to\n- **owns:** writes to [site-content-store](/objects/content/site-content-store.md)\n- **joins:** every page (previews them), [content-loader](/objects/shared/content-loader.md)\n- **looks-like-but-is-not:** the Supabase dashboard (that's the database itself)\n\n## If you change this\n- **Hits:** what Naman can edit; shape of saved content (pages must still read it)\n- **Does not hit:** the live site until someone publishes\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| Naman, Ryan (desktop) | write |\n\n## See\n- Source: [admin.html](../admin.html)\n- Process: [publish-content](/processes/publish-content.md)\n", "objects/pages/home": "# Home (`index.html`)\n\nThe landing page: one big image at a time, swapped with the WebGL ink-flash (\"threshold\") effect. Clicking anywhere goes to Work.\n\n## Why this shape\nIt's a mood piece before the work. The flash takes its colours from each image so every swap feels like that image's ink, which is why colour sampling is shared with the editor's Auto swatch.\n\n## Shape\n- Slides come from `SITE.home` (image, label, optional `hex` / `hex2` ink overrides): `index.html:177`\n- WebGL threshold shader + canvas: `index.html:92`, `index.html:218`\n- Ink colour sampling is NOT here: it calls `cmsSampleInk` in [cms.js](../cms.js) (`index.html:323`)\n- Every swap is the full flash at the same length, never a fast-mouse dissolve: `index.html:442`\n- Phones/touch: autoplay one image a second, pill \"Tap Anywhere to Enter\": `index.html:542`, `index.html:546`\n- Click → `goTo('products.html')`: `index.html:536`\n\n## Connected to\n- **owned-by:** [home-slides](/objects/content/home-slides.md) (what it shows)\n- **joins:** [content-loader](/objects/shared/content-loader.md) (SITE + ink sampler), [page-transition](/objects/shared/page-transition.md), [frame-and-font](/objects/shared/frame-and-font.md)\n- **looks-like-but-is-not:** [index-threshold.html](/objects/pages/leftover-pages.md) (an uncommitted experiment)\n\n## If you change this\n- **Hits:** the editor's Home tab preview (it previews this page), mobile autoplay, the Work page entrance\n- **Does not hit:** project pages, the About page; ink sampling logic (that's in cms.js: change it there and the editor's Auto swatch changes too)\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| visitors | read |\n| editor Home tab | writes `SITE.home` |\n\n## See\n- Source: [index.html](../index.html)\n- Rules: Ryan's memory note `feedback_homepage_threshold`\n", "objects/pages/leftover-pages": "# Leftover pages\n\nFiles still in the folder that aren't the main path. Don't build against them; don't delete without asking Ryan.\n\n## Why this shape\nKept for old links and history.\n\n## Shape\n- [flaus-project.html](../flaus-project.html), [pax-project.html](../pax-project.html): redirect to `/p/flaus`, `/p/pax` (keep: old links and share previews)\n- [about-camera.html](../about-camera.html), [emoji.html](../emoji.html): earlier versions; their features now live in [about](/objects/pages/about.md). Not linked from the live pages.\n- `index-threshold.html`: uncommitted homepage experiment (not in git, not live)\n\n## Connected to\n- **looks-like-but-is-not:** [project-page](/objects/pages/project-page.md), [about](/objects/pages/about.md), [home](/objects/pages/home.md)\n\n## If you change this\n- **Hits:** old shared links (redirects only)\n- **Does not hit:** the live pages\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| old links | read (redirect) |\n\n## See\n- Source: the files above\n", "objects/pages/project-page": "# Project page (`project.html`, served at `/p/<slug>`)\n\nEvery case study is this one file, filled from `SITE.projects[slug]`. The editor calls them **Case Studies**.\n\n## Why this shape\nOne template + content means Naman adds a project in the editor without anyone writing a new HTML file. (Old advice to copy `flaus-project.html` is out of date: that file is now a redirect.)\n\n## Shape\n- Reads the slug from `/p/<slug>` (rewrite in [vercel.json](../vercel.json)) or `?p=`: `project.html:614`\n- Blocks rendered in order: `project.html:757` (`renderBlocks`). Types: single, two, stagger, full, single-slideshow, full-slideshow, strip (Behind the Scenes), carousel, video, text, label, next\n- Info card + \"You may also like\": `project.html:791` (`renderCard`)\n- Next Project card auto-fills from the target project's first wide image: `project.html:742`\n- Gallery: builds `window.GALLERY_IMAGES` from the blocks, then loads [gallery.js](../gallery.js): `project.html:1072`, `project.html:1085`\n- Mobile block layout: `project.html:1184`\n- Talks to the editor preview by `postMessage` (`cms-ready`, `cms-scroll`): `project.html:1321`\n\n## Connected to\n- **owned-by:** [projects](/objects/content/projects.md)\n- **joins:** [gallery](/objects/shared/gallery.md), [content-loader](/objects/shared/content-loader.md), [frame-and-font](/objects/shared/frame-and-font.md), [page-transition](/objects/shared/page-transition.md)\n- **looks-like-but-is-not:** `flaus-project.html` / `pax-project.html` ([leftover](/objects/pages/leftover-pages.md) redirects to `/p/flaus`, `/p/pax`)\n\n## If you change this\n- **Hits:** every case study at once; the editor's Case Studies preview; image cropping rules; the gallery\n- **Does not hit:** the Work page grid (separate code), the homepage\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| visitors | read |\n| editor Case Studies tab | writes `SITE.projects[slug]` |\n\n## See\n- Source: [project.html](../project.html)\n", "objects/pages/work": "# Work (`products.html`)\n\nThe \"Work\" page. Two modes on one page, switched by the pill: **Object** view (a zoomable grid of products) and **Project** view (featured images placed on a 12-column grid).\n\n## Why this shape\nOne page with two lenses on the same work, so switching is an animation, not a page load.\n\n## Shape\n- Object view items from `SITE.products`; a product links to a project only if that project exists and isn't confidential: `products.html:501`\n- Project view items from `SITE.featured` (col/row/width from the editor): `products.html:518`\n- Grid build / zoom: `products.html:707` (`buildGrid`), `products.html:853` (`zoomToGallery`), `products.html:888` (`zoomToCatalogue`)\n- Mode pill `#view-toggle` (Project / Object): `products.html:481`\n- Mobile: \"−\" zoom-out bubble `#m-zoom-out`: `products.html:480`\n- Project links use `cmsProjectUrl(slug)` → `/p/<slug>`\n\n## Connected to\n- **owned-by:** [products](/objects/content/products.md), [featured](/objects/content/featured.md)\n- **joins:** [project-page](/objects/pages/project-page.md) (links into it), [content-loader](/objects/shared/content-loader.md), [status-bar](/objects/shared/status-bar.md), [page-transition](/objects/shared/page-transition.md)\n- **looks-like-but-is-not:** the editor's \"Product view\" / \"Project view\" tabs (they edit this page's data, they aren't this page)\n\n## If you change this\n- **Hits:** both modes (shared grid + cursor code), mobile zoom bubble, the editor's Product/Project view previews\n- **Does not hit:** project pages themselves; the homepage\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| visitors | read |\n| editor Product view / Project view tabs | write `SITE.products` / `SITE.featured` |\n\n## See\n- Source: [products.html](../products.html)\n- Note: the zoomed-in minimap is currently NOT on the page. Ryan said (2026-12-10) leave it off until he checks with Naman.\n", "objects/shared/content-loader": "# Content loader (`cms.js`)\n\nRuns first on every content page and puts the site's content in `window.SITE`.\n\n## Why this shape\nPages were built on hard-coded arrays; loading synchronously into `window.SITE` let them switch to editable content without rewriting. If Supabase can't be reached, the bundled copy is used so the site never breaks.\n\n## Shape\n- Supabase address + public read key: `cms.js:10`\n- Order: draft (only with `?draft=1`) → published from Supabase → bundled [content/site.js](../content/site.js): `cms.js:41`\n- `cmsNormalize` fills defaults: `cms.js:61`\n- Ink colour sampler shared by the homepage and the editor's Auto swatch: `cms.js:116`\n- Hidden projects removed from the live site: `cms.js:197`\n- `cmsProjectUrl(slug)` → `/p/<slug>`: `cms.js:222`\n\n## Connected to\n- **owned-by:** [site-content-store](/objects/content/site-content-store.md)\n- **joins:** [home](/objects/pages/home.md), [work](/objects/pages/work.md), [project-page](/objects/pages/project-page.md), [about](/objects/pages/about.md), [editor](/objects/pages/editor.md)\n\n## If you change this\n- **Hits:** every page's content; the homepage flash colours; hidden projects; editor previews\n- **Does not hit:** what's stored in the database\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| all content pages | read |\n\n## See\n- Source: [cms.js](../cms.js)\n- Process: [load-content](/processes/load-content.md)\n", "objects/shared/dev-server": "# Local dev server (`server.js`)\n\nRuns the site on your computer for previews. Not used on the live site.\n\n## Why this shape\nLets the editor save to files with `/admin?local=1` when Supabase isn't wanted.\n\n## Shape\n- Port 8090: `server.js:5` (preview uses [.claude/launch.json](../.claude/launch.json))\n- `/api/draft`, `/api/publish`, `/api/upload`: `server.js:46`. Publish writes `content/site.json` and `content/site.js`: `server.js:69`\n\n## Connected to\n- **joins:** [editor](/objects/pages/editor.md) (local mode), [site-content-store](/objects/content/site-content-store.md) (bundled copy)\n\n## If you change this\n- **Hits:** local previews only\n- **Does not hit:** the live site\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| Claude / Ryan previews | run it |\n\n## See\n- Source: [server.js](../server.js)\n", "objects/shared/frame-and-font": "# Frame, font and look rules\n\nNot one file: rules every page repeats in its own `<style>` (there's no shared CSS file).\n\n## Why this shape\nThe grey frame is the site's signature. Each page carries its own copy, so a change has to be made on every page.\n\n## Shape\n- Four fixed grey (`#D9D9D9`) strips: `#bl` / `#br` 15px sides, `#nav` / `#footer` 28px top/bottom. Visible on every screen size; never hidden in media queries. e.g. `index.html:52`, `about.html:52`\n- Font: ABC Areal, from [fonts/ABCArealSuperfamilyVariable.woff2](../fonts/ABCArealSuperfamilyVariable.woff2), `@font-face` at the top of each page, e.g. `index.html:15`\n- Image rules (Ryan's memory note `feedback_image_rules`): every image crops to its block's shape (only Behind the Scenes keeps its own); transparent PNGs on white, never grey; no paragraph indents; long captions scroll sideways\n\nExact frame CSS (moved here from CLAUDE.md):\n```css\n#bl { position: fixed; top:0; left:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; }\n#br { position: fixed; top:0; right:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; }\n#nav    { position: fixed; top:0; left:0; right:0; height:28px; background:#D9D9D9; z-index:200; }\n#footer { position: fixed; bottom:0; left:0; right:0; height:28px; background:#D9D9D9; z-index:200; }\n```\nwith `<div id=\"bl\"><\/div>` and `<div id=\"br\"><\/div>` in each page's body.\n\n## Connected to\n- **joins:** every page\n\n## If you change this\n- **Hits:** every page separately: index, products, project, about, admin (and the leftovers)\n- **Does not hit:** content\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| every page | repeats it |\n\n## See\n- Source: the `<style>` block at the top of each page\n", "objects/shared/gallery": "# Gallery (`gallery.js`)\n\nThe full-screen image gallery opened from the bottom-right pill on a case study.\n\n## Why this shape\nKept as its own file and loaded only when needed. It reads `window.GALLERY_IMAGES`, which [project-page](/objects/pages/project-page.md) builds from its blocks.\n\n## Shape\n- Input: `window.GALLERY_IMAGES = [{src, caption, w, h}]`: `gallery.js:3`\n- Phone sizing (smaller filmstrip, swipe): `gallery.js:13`\n- Overlay sits inside the frame: `position:fixed; top:28px; bottom:28px; left:15px; right:15px; z-index:900`\n- Background images must use quoted URLs (`url(\"…\")`), because file names have spaces\n\n## Connected to\n- **owned-by:** [project-page](/objects/pages/project-page.md)\n\n## If you change this\n- **Hits:** the gallery on every case study (desktop + mobile)\n- **Does not hit:** the Work page zoom (different code)\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| project.html | loads it |\n\n## See\n- Source: [gallery.js](../gallery.js)\n", "objects/shared/page-transition": "# Page transition (`page-transition.js`)\n\nFades and blurs the page out before navigating and in on load, so page changes feel like one motion.\n\n## Why this shape\nIt's a multi-page site, so a true cross-fade isn't possible; this fakes it. Ryan said to keep it after it was once removed by mistake.\n\n## Shape\n- 320 ms timing: `page-transition.js:6`\n- `goTo(url)` used by pages with custom clicks: `page-transition.js:23`\n- Back-button (bfcache) fix: `page-transition.js:34`\n- Catches plain internal links: `page-transition.js:45`\n\n## Connected to\n- **joins:** [home](/objects/pages/home.md), [work](/objects/pages/work.md), [project-page](/objects/pages/project-page.md), [about](/objects/pages/about.md)\n\n## If you change this\n- **Hits:** every page change on the site; the back button\n- **Does not hit:** the homepage ink flash (separate)\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| all public pages | load it |\n\n## See\n- Source: [page-transition.js](../page-transition.js)\n", "objects/shared/status-bar": "# Status bar hints (`status.js`)\n\nShows a short hint in the bottom bar for whatever you hover.\n\n## Why this shape\nPages list their hints in `window.STATUS_HINTS` or put `data-status` on elements; one script shows them.\n\n## Shape\n- Reads `#status-bar` and `window.STATUS_HINTS`: `status.js:2`\n\n## Connected to\n- **joins:** [about](/objects/pages/about.md), [work](/objects/pages/work.md), [project-page](/objects/pages/project-page.md)\n\n## If you change this\n- **Hits:** hover hints on those pages\n- **Does not hit:** the custom cursors (those live in each page)\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| about, work, project pages | load it |\n\n## See\n- Source: [status.js](../status.js)\n", "processes/CONTEXT": "# Processes: how things move\n\n- [publish-content](/processes/publish-content.md): editor draft → Publish → live pages\n- [load-content](/processes/load-content.md): what a page does to get its content\n- [go-live](/processes/go-live.md): code change → push → live site\n", "processes/go-live": "# go-live\n\nHow code changes (not content) reach www.namannanda.com.\n\n## Input → Movement → Output\nCommit on `main` in this folder, push to GitHub `ryanstewart2722/nuhmunnnn`, and Vercel deploys it to www.namannanda.com in about a minute.\n\n## Why this shape\nOne copy goes live. Never deploy from `../portfolio_preview` (Naman's copy) or with `vercel deploy`: that once knocked work off the live site.\n\n## Steps\n1. Check locally (Ryan's `/deploy-check`)\n2. Push `main` (if the saved token fails, push through `gh`: see Ryan's memory note `project-git-remote-token`)\n3. Vercel builds; [.vercelignore](../.vercelignore) keeps `map/` and notes off the site; [vercel.json](../vercel.json) maps `/p/<slug>` and `/admin`\n4. Check the live pages\n\n## If you change this\n- **Hits:** the live site\n- **Does not hit:** content in Supabase (that's [publish-content](/processes/publish-content.md))\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| Ryan / Claude | run it |\n\n## See\n- Source: [vercel.json](../vercel.json)\n", "processes/load-content": "# load-content\n\nWhat every content page does before drawing anything.\n\n## Input → Movement → Output\nThe page loads `content/site.js` (backup), then `cms.js` swaps in the published content from Supabase (or the draft with `?draft=1`). The page then draws from `window.SITE`.\n\n## Why this shape\nSynchronous on purpose: pages read `SITE` straight away like the old hard-coded arrays.\n\n## Steps\n1. Bundled backup loads: e.g. `index.html` script `content/site.js`\n2. Draft if `?draft=1` and signed in: `cms.js:41`\n3. Else published: `cms.js:49`\n4. Normalise, remove hidden projects: `cms.js:194`, `cms.js:197`\n\n## If you change this\n- **Hits:** every page's content and the editor preview\n- **Does not hit:** stored content\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| every content page | runs it |\n\n## See\n- Objects: [content-loader](/objects/shared/content-loader.md)\n- Source: [cms.js](../cms.js)\n", "processes/publish-content": "# publish-content\n\nNaman's edits go from draft to live without a code push.\n\n## Input → Movement → Output\nEdits in the editor save to the `draft` row. Publish copies the whole draft to the `published` row. Live pages read `published` on their next load: no deploy needed.\n\n## Why this shape\nContent changes never need git or Vercel, so Naman can't break code by editing.\n\n## Steps\n1. Sign in with an email link: `admin.html:332`\n2. Edits save the draft: `admin.html:357`\n3. Publish writes `published`: `admin.html:361` (Discard copies published back over the draft: `admin.html:365`)\n4. Pages load it: [load-content](/processes/load-content.md)\n\n## If you change this\n- **Hits:** what's live; the editor's buttons\n- **Does not hit:** page code, git, Vercel\n\n## Surfaces\n| Surface | Role |\n|---|---|\n| Naman, Ryan | run it |\n\n## See\n- Objects: [editor](/objects/pages/editor.md), [site-content-store](/objects/content/site-content-store.md)\n- Source: [admin.html](../admin.html)\n"}, "types": ["content", "page", "shared", "untyped", "process"], "palette": {"content": "#1d4ed8", "page": "#15803d", "shared": "#c2410c", "untyped": "#7e22ce", "process": "#b45309"}, "edges": [{"data": {"id": "CONTEXT__effects/CONTEXT", "source": "CONTEXT", "target": "effects/CONTEXT"}}, {"data": {"id": "effects/CONTEXT__objects/content/about-content", "source": "effects/CONTEXT", "target": "objects/content/about-content"}}, {"data": {"id": "effects/CONTEXT__objects/content/featured", "source": "effects/CONTEXT", "target": "objects/content/featured"}}, {"data": {"id": "effects/CONTEXT__objects/content/home-slides", "source": "effects/CONTEXT", "target": "objects/content/home-slides"}}, {"data": {"id": "effects/CONTEXT__objects/content/products", "source": "effects/CONTEXT", "target": "objects/content/products"}}, {"data": {"id": "effects/CONTEXT__objects/content/projects", "source": "effects/CONTEXT", "target": "objects/content/projects"}}, {"data": {"id": "effects/CONTEXT__objects/content/site-content-store", "source": "effects/CONTEXT", "target": "objects/content/site-content-store"}}, {"data": {"id": "effects/CONTEXT__objects/pages/about", "source": "effects/CONTEXT", "target": "objects/pages/about"}}, {"data": {"id": "effects/CONTEXT__objects/pages/editor", "source": "effects/CONTEXT", "target": "objects/pages/editor"}}, {"data": {"id": "effects/CONTEXT__objects/pages/home", "source": "effects/CONTEXT", "target": "objects/pages/home"}}, {"data": {"id": "effects/CONTEXT__objects/pages/leftover-pages", "source": "effects/CONTEXT", "target": "objects/pages/leftover-pages"}}, {"data": {"id": "effects/CONTEXT__objects/pages/project-page", "source": "effects/CONTEXT", "target": "objects/pages/project-page"}}, {"data": {"id": "effects/CONTEXT__objects/pages/work", "source": "effects/CONTEXT", "target": "objects/pages/work"}}, {"data": {"id": "effects/CONTEXT__objects/shared/content-loader", "source": "effects/CONTEXT", "target": "objects/shared/content-loader"}}, {"data": {"id": "effects/CONTEXT__objects/shared/frame-and-font", "source": "effects/CONTEXT", "target": "objects/shared/frame-and-font"}}, {"data": {"id": "effects/CONTEXT__objects/shared/gallery", "source": "effects/CONTEXT", "target": "objects/shared/gallery"}}, {"data": {"id": "effects/CONTEXT__objects/shared/page-transition", "source": "effects/CONTEXT", "target": "objects/shared/page-transition"}}, {"data": {"id": "effects/CONTEXT__processes/go-live", "source": "effects/CONTEXT", "target": "processes/go-live"}}, {"data": {"id": "effects/CONTEXT__processes/load-content", "source": "effects/CONTEXT", "target": "processes/load-content"}}, {"data": {"id": "objects/content/about-content__objects/content/site-content-store", "source": "objects/content/about-content", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/content/about-content__objects/pages/about", "source": "objects/content/about-content", "target": "objects/pages/about"}}, {"data": {"id": "objects/content/featured__objects/content/projects", "source": "objects/content/featured", "target": "objects/content/projects"}}, {"data": {"id": "objects/content/featured__objects/content/site-content-store", "source": "objects/content/featured", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/content/featured__objects/pages/work", "source": "objects/content/featured", "target": "objects/pages/work"}}, {"data": {"id": "objects/content/home-slides__objects/content/site-content-store", "source": "objects/content/home-slides", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/content/home-slides__objects/pages/home", "source": "objects/content/home-slides", "target": "objects/pages/home"}}, {"data": {"id": "objects/content/products__objects/content/featured", "source": "objects/content/products", "target": "objects/content/featured"}}, {"data": {"id": "objects/content/products__objects/content/site-content-store", "source": "objects/content/products", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/content/products__objects/pages/work", "source": "objects/content/products", "target": "objects/pages/work"}}, {"data": {"id": "objects/content/projects__objects/content/featured", "source": "objects/content/projects", "target": "objects/content/featured"}}, {"data": {"id": "objects/content/projects__objects/content/site-content-store", "source": "objects/content/projects", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/content/projects__objects/pages/project-page", "source": "objects/content/projects", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/content/projects__objects/pages/work", "source": "objects/content/projects", "target": "objects/pages/work"}}, {"data": {"id": "objects/content/site-content-store__objects/content/about-content", "source": "objects/content/site-content-store", "target": "objects/content/about-content"}}, {"data": {"id": "objects/content/site-content-store__objects/content/featured", "source": "objects/content/site-content-store", "target": "objects/content/featured"}}, {"data": {"id": "objects/content/site-content-store__objects/content/home-slides", "source": "objects/content/site-content-store", "target": "objects/content/home-slides"}}, {"data": {"id": "objects/content/site-content-store__objects/content/products", "source": "objects/content/site-content-store", "target": "objects/content/products"}}, {"data": {"id": "objects/content/site-content-store__objects/content/projects", "source": "objects/content/site-content-store", "target": "objects/content/projects"}}, {"data": {"id": "objects/content/site-content-store__objects/pages/editor", "source": "objects/content/site-content-store", "target": "objects/pages/editor"}}, {"data": {"id": "objects/content/site-content-store__objects/shared/content-loader", "source": "objects/content/site-content-store", "target": "objects/shared/content-loader"}}, {"data": {"id": "objects/pages/about__objects/content/about-content", "source": "objects/pages/about", "target": "objects/content/about-content"}}, {"data": {"id": "objects/pages/about__objects/pages/leftover-pages", "source": "objects/pages/about", "target": "objects/pages/leftover-pages"}}, {"data": {"id": "objects/pages/about__objects/shared/frame-and-font", "source": "objects/pages/about", "target": "objects/shared/frame-and-font"}}, {"data": {"id": "objects/pages/about__objects/shared/page-transition", "source": "objects/pages/about", "target": "objects/shared/page-transition"}}, {"data": {"id": "objects/pages/about__objects/shared/status-bar", "source": "objects/pages/about", "target": "objects/shared/status-bar"}}, {"data": {"id": "objects/pages/editor__objects/content/site-content-store", "source": "objects/pages/editor", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/pages/editor__objects/shared/content-loader", "source": "objects/pages/editor", "target": "objects/shared/content-loader"}}, {"data": {"id": "objects/pages/editor__processes/publish-content", "source": "objects/pages/editor", "target": "processes/publish-content"}}, {"data": {"id": "objects/pages/home__objects/content/home-slides", "source": "objects/pages/home", "target": "objects/content/home-slides"}}, {"data": {"id": "objects/pages/home__objects/pages/leftover-pages", "source": "objects/pages/home", "target": "objects/pages/leftover-pages"}}, {"data": {"id": "objects/pages/home__objects/shared/content-loader", "source": "objects/pages/home", "target": "objects/shared/content-loader"}}, {"data": {"id": "objects/pages/home__objects/shared/frame-and-font", "source": "objects/pages/home", "target": "objects/shared/frame-and-font"}}, {"data": {"id": "objects/pages/home__objects/shared/page-transition", "source": "objects/pages/home", "target": "objects/shared/page-transition"}}, {"data": {"id": "objects/pages/leftover-pages__objects/pages/about", "source": "objects/pages/leftover-pages", "target": "objects/pages/about"}}, {"data": {"id": "objects/pages/leftover-pages__objects/pages/home", "source": "objects/pages/leftover-pages", "target": "objects/pages/home"}}, {"data": {"id": "objects/pages/leftover-pages__objects/pages/project-page", "source": "objects/pages/leftover-pages", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/pages/project-page__objects/content/projects", "source": "objects/pages/project-page", "target": "objects/content/projects"}}, {"data": {"id": "objects/pages/project-page__objects/pages/leftover-pages", "source": "objects/pages/project-page", "target": "objects/pages/leftover-pages"}}, {"data": {"id": "objects/pages/project-page__objects/shared/content-loader", "source": "objects/pages/project-page", "target": "objects/shared/content-loader"}}, {"data": {"id": "objects/pages/project-page__objects/shared/frame-and-font", "source": "objects/pages/project-page", "target": "objects/shared/frame-and-font"}}, {"data": {"id": "objects/pages/project-page__objects/shared/gallery", "source": "objects/pages/project-page", "target": "objects/shared/gallery"}}, {"data": {"id": "objects/pages/project-page__objects/shared/page-transition", "source": "objects/pages/project-page", "target": "objects/shared/page-transition"}}, {"data": {"id": "objects/pages/work__objects/content/featured", "source": "objects/pages/work", "target": "objects/content/featured"}}, {"data": {"id": "objects/pages/work__objects/content/products", "source": "objects/pages/work", "target": "objects/content/products"}}, {"data": {"id": "objects/pages/work__objects/pages/project-page", "source": "objects/pages/work", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/pages/work__objects/shared/content-loader", "source": "objects/pages/work", "target": "objects/shared/content-loader"}}, {"data": {"id": "objects/pages/work__objects/shared/page-transition", "source": "objects/pages/work", "target": "objects/shared/page-transition"}}, {"data": {"id": "objects/pages/work__objects/shared/status-bar", "source": "objects/pages/work", "target": "objects/shared/status-bar"}}, {"data": {"id": "objects/shared/content-loader__objects/content/site-content-store", "source": "objects/shared/content-loader", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/shared/content-loader__objects/pages/about", "source": "objects/shared/content-loader", "target": "objects/pages/about"}}, {"data": {"id": "objects/shared/content-loader__objects/pages/editor", "source": "objects/shared/content-loader", "target": "objects/pages/editor"}}, {"data": {"id": "objects/shared/content-loader__objects/pages/home", "source": "objects/shared/content-loader", "target": "objects/pages/home"}}, {"data": {"id": "objects/shared/content-loader__objects/pages/project-page", "source": "objects/shared/content-loader", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/shared/content-loader__objects/pages/work", "source": "objects/shared/content-loader", "target": "objects/pages/work"}}, {"data": {"id": "objects/shared/content-loader__processes/load-content", "source": "objects/shared/content-loader", "target": "processes/load-content"}}, {"data": {"id": "objects/shared/dev-server__objects/content/site-content-store", "source": "objects/shared/dev-server", "target": "objects/content/site-content-store"}}, {"data": {"id": "objects/shared/dev-server__objects/pages/editor", "source": "objects/shared/dev-server", "target": "objects/pages/editor"}}, {"data": {"id": "objects/shared/gallery__objects/pages/project-page", "source": "objects/shared/gallery", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/shared/page-transition__objects/pages/about", "source": "objects/shared/page-transition", "target": "objects/pages/about"}}, {"data": {"id": "objects/shared/page-transition__objects/pages/home", "source": "objects/shared/page-transition", "target": "objects/pages/home"}}, {"data": {"id": "objects/shared/page-transition__objects/pages/project-page", "source": "objects/shared/page-transition", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/shared/page-transition__objects/pages/work", "source": "objects/shared/page-transition", "target": "objects/pages/work"}}, {"data": {"id": "objects/shared/status-bar__objects/pages/about", "source": "objects/shared/status-bar", "target": "objects/pages/about"}}, {"data": {"id": "objects/shared/status-bar__objects/pages/project-page", "source": "objects/shared/status-bar", "target": "objects/pages/project-page"}}, {"data": {"id": "objects/shared/status-bar__objects/pages/work", "source": "objects/shared/status-bar", "target": "objects/pages/work"}}, {"data": {"id": "processes/CONTEXT__processes/go-live", "source": "processes/CONTEXT", "target": "processes/go-live"}}, {"data": {"id": "processes/CONTEXT__processes/load-content", "source": "processes/CONTEXT", "target": "processes/load-content"}}, {"data": {"id": "processes/CONTEXT__processes/publish-content", "source": "processes/CONTEXT", "target": "processes/publish-content"}}, {"data": {"id": "processes/go-live__processes/publish-content", "source": "processes/go-live", "target": "processes/publish-content"}}, {"data": {"id": "processes/load-content__objects/content/site-content-store", "source": "processes/load-content", "target": "objects/content/site-content-store"}}, {"data": {"id": "processes/load-content__objects/shared/content-loader", "source": "processes/load-content", "target": "objects/shared/content-loader"}}, {"data": {"id": "processes/publish-content__objects/content/site-content-store", "source": "processes/publish-content", "target": "objects/content/site-content-store"}}, {"data": {"id": "processes/publish-content__objects/pages/editor", "source": "processes/publish-content", "target": "objects/pages/editor"}}, {"data": {"id": "processes/publish-content__processes/load-content", "source": "processes/publish-content", "target": "processes/load-content"}}], "root": "effects/CONTEXT"};
+</script>
+<script>
+(function () {
+  const bundle = window.BUNDLE;
+  const bundleName = window.BUNDLE_NAME;
+  document.title = `${bundleName} — OKF Viewer`;
+  document.getElementById("bundle-name").textContent = bundleName;
+
+  // Populate type filter
+  const typeSelect = document.getElementById("filter-type");
+  for (const t of bundle.types) {
+    const opt = document.createElement("option");
+    opt.value = t;
+    opt.textContent = t;
+    typeSelect.appendChild(opt);
+  }
+
+  // Build reverse-link index for backlinks
+  const backlinks = {};
+  for (const edge of bundle.edges) {
+    const { source, target } = edge.data;
+    (backlinks[target] ||= []).push(source);
+  }
+
+  // Look up node label/type by id
+  const nodeIndex = {};
+  for (const n of bundle.nodes) nodeIndex[n.data.id] = n.data;
+
+  const cy = cytoscape({
+    container: document.getElementById("graph"),
+    elements: [...bundle.nodes, ...bundle.edges],
+    style: [
+      {
+        selector: "node",
+        style: {
+          "background-color": "data(color)",
+          "label": "data(label)",
+          "color": "#0f172a",
+          "font-size": 11,
+          "text-valign": "bottom",
+          "text-margin-y": 4,
+          "text-wrap": "wrap",
+          "text-max-width": 120,
+          "width": "data(size)",
+          "height": "data(size)",
+          "border-width": 1,
+          "border-color": "#0f172a",
+        },
+      },
+      {
+        selector: "node:selected",
+        style: {
+          "border-width": 3,
+          "border-color": "#f59e0b",
+        },
+      },
+      {
+        selector: "edge",
+        style: {
+          "width": 1.5,
+          "line-color": "#cbd5e1",
+          "target-arrow-color": "#cbd5e1",
+          "target-arrow-shape": "triangle",
+          "curve-style": "bezier",
+          "arrow-scale": 0.9,
+        },
+      },
+      {
+        selector: "edge:selected",
+        style: {
+          "line-color": "#f59e0b",
+          "target-arrow-color": "#f59e0b",
+          "width": 2.5,
+        },
+      },
+      {
+        selector: ".dim",
+        style: { "opacity": 0.15 },
+      },
+    ],
+    layout: { name: "cose", animate: false, padding: 30 },
+    wheelSensitivity: 0.2,
+  });
+
+  cy.on("tap", "node", (evt) => showDetail(evt.target.id()));
+  cy.on("tap", (evt) => {
+    if (evt.target === cy) clearSelection();
+  });
+
+  document.getElementById("layout").addEventListener("change", (e) => {
+    cy.layout({ name: e.target.value, animate: false, padding: 30 }).run();
+  });
+
+  document.getElementById("reset").addEventListener("click", () => {
+    cy.fit(null, 30);
+    clearSelection();
+  });
+
+  document.getElementById("search").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    if (!q) {
+      cy.elements().removeClass("dim");
+      return;
+    }
+    cy.nodes().forEach((n) => {
+      const d = n.data();
+      const hay =
+        (d.label || "").toLowerCase() + " " +
+        d.id.toLowerCase() + " " +
+        (d.tags || []).join(" ").toLowerCase();
+      n.toggleClass("dim", !hay.includes(q));
+    });
+    cy.edges().forEach((edge) => {
+      const src = edge.source();
+      const tgt = edge.target();
+      edge.toggleClass("dim", src.hasClass("dim") || tgt.hasClass("dim"));
+    });
+  });
+
+  document.getElementById("filter-type").addEventListener("change", (e) => {
+    const t = e.target.value;
+    if (!t) {
+      cy.elements().removeClass("dim");
+      return;
+    }
+    cy.nodes().forEach((n) => {
+      n.toggleClass("dim", n.data("type") !== t);
+    });
+    cy.edges().forEach((edge) => {
+      edge.toggleClass("dim", edge.source().hasClass("dim") || edge.target().hasClass("dim"));
+    });
+  });
+
+  function clearSelection() {
+    cy.elements().unselect();
+    document.getElementById("detail-empty").hidden = false;
+    document.getElementById("detail-content").hidden = true;
+  }
+
+  function showDetail(conceptId) {
+    const data = nodeIndex[conceptId];
+    if (!data) return;
+    cy.elements().unselect();
+    const node = cy.getElementById(conceptId);
+    if (node) node.select();
+
+    document.getElementById("detail-empty").hidden = true;
+    const content = document.getElementById("detail-content");
+    content.hidden = false;
+
+    const chip = document.getElementById("detail-type");
+    chip.textContent = data.type;
+    chip.style.background = data.color;
+
+    document.getElementById("detail-title").textContent = data.label;
+    document.getElementById("detail-id").textContent = conceptId;
+    document.getElementById("detail-description").textContent = data.description || "—";
+
+    const resourceEl = document.getElementById("detail-resource");
+    resourceEl.innerHTML = "";
+    if (data.resource) {
+      const a = document.createElement("a");
+      a.href = data.resource;
+      a.textContent = data.resource;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.className = "external";
+      resourceEl.appendChild(a);
+    } else {
+      resourceEl.textContent = "—";
+    }
+
+    const tagsEl = document.getElementById("detail-tags");
+    tagsEl.innerHTML = "";
+    if (data.tags && data.tags.length) {
+      for (const t of data.tags) {
+        const span = document.createElement("span");
+        span.className = "tag";
+        span.textContent = t;
+        tagsEl.appendChild(span);
+      }
+    } else {
+      tagsEl.textContent = "—";
+    }
+
+    const body = bundle.bodies[conceptId] || "";
+    const html = marked.parse(body, { breaks: false, gfm: true });
+    const bodyEl = document.getElementById("detail-body");
+    bodyEl.innerHTML = html;
+    rewriteInternalLinks(bodyEl);
+
+    const bl = backlinks[conceptId] || [];
+    const blSection = document.getElementById("detail-backlinks");
+    const blList = document.getElementById("backlinks-list");
+    blList.innerHTML = "";
+    if (bl.length) {
+      blSection.hidden = false;
+      for (const src of bl) {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.textContent = nodeIndex[src]?.label || src;
+        a.dataset.target = src;
+        a.addEventListener("click", () => showDetail(src));
+        li.appendChild(a);
+        const muted = document.createElement("span");
+        muted.className = "muted";
+        muted.textContent = ` (${src})`;
+        li.appendChild(muted);
+        blList.appendChild(li);
+      }
+    } else {
+      blSection.hidden = true;
+    }
+
+    cy.animate({ center: { eles: node }, zoom: Math.max(cy.zoom(), 1.0) }, { duration: 200 });
+  }
+
+  function rewriteInternalLinks(root) {
+    root.querySelectorAll("a[href]").forEach((a) => {
+      const href = a.getAttribute("href");
+      if (!href) return;
+      if (href.startsWith("/") && href.endsWith(".md")) {
+        const target = href.slice(1, -3);
+        if (nodeIndex[target]) {
+          a.className = "internal";
+          a.setAttribute("href", "javascript:void(0)");
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            showDetail(target);
+          });
+          return;
+        }
+      }
+      a.className = "external";
+      a.setAttribute("target", "_blank");
+      a.setAttribute("rel", "noopener");
+    });
+  }
+
+  // Show the most-linked node first
+  const initial =
+    bundle.nodes.find((n) => n.data.id === bundle.root) ||
+    bundle.nodes[0];
+  if (initial) showDetail(initial.data.id);
+})();
+
+</script>
+</body>
+</html>

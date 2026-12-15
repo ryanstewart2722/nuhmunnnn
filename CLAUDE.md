@@ -1,5 +1,7 @@
 # Naman Nanda Portfolio — Claude Working Instructions
 
+Naman Nanda's portfolio. Vanilla HTML/CSS/JS, no framework, no build step. Content is edited in the editor at `/admin` (Supabase); code goes live by pushing `main`.
+
 ## Before starting ANY task
 
 Always lead with a plan:
@@ -10,52 +12,35 @@ Always lead with a plan:
 
 Do this even for small changes. Skip it only if the user explicitly says to just go ahead.
 
+## Site map: read before changing anything
+
+`map/AGENTS.md` is the map of the site: every page, shared script and kind of content, and what a change hits. Before a change, open `map/effects/CONTEXT.md` and the notes it names. After a change, update those notes and run `python3 -I map/_tools/links.py map`. `map/` never goes live (`.vercelignore`).
+
 ## Always include a preview link
 
-After every code change, include the relevant localhost link(s):
+After every code change, include the relevant localhost link(s) (preview port from `.claude/launch.json`; the dev server is `server.js`, port 8090, or 56218 in preview):
 - http://localhost:56218/index.html
-- http://localhost:56218/flaus-project.html
-- http://localhost:56218/pax-project.html
+- http://localhost:56218/products.html
+- http://localhost:56218/p/flaus (case studies: `/p/<slug>`)
 - http://localhost:56218/about.html
+- http://localhost:56218/admin
 
-## Site architecture
+## Files (detail in the map)
+- `index.html` — homepage: `map/objects/pages/home.md`
+- `products.html` — Work page (Object / Project view): `map/objects/pages/work.md`
+- `project.html` — every case study at `/p/<slug>`: `map/objects/pages/project-page.md`
+- `about.html` — about page: `map/objects/pages/about.md`
+- `admin.html` — the editor: `map/objects/pages/editor.md`
+- `cms.js`, `content/` — content loading and storage: `map/objects/shared/content-loader.md`
+- `gallery.js`, `page-transition.js`, `status.js` — shared scripts: `map/objects/shared/`
+- `flaus-project.html`, `pax-project.html`, `about-camera.html`, `emoji.html` — leftovers: `map/objects/pages/leftover-pages.md`
+- No shared CSS file; each page has inline `<style>`
 
-Vanilla HTML/CSS/JS. No framework. No build step. Node.js dev server on port 8090 (or 56218 in preview).
+## Frame — all 4 gray strips, always fixed
+Every page has `#bl`, `#br`, `#nav`, `#footer` in grey `#D9D9D9`, visible on ALL screen sizes. Never hide them in media queries. Exact CSS: `map/objects/shared/frame-and-font.md`.
 
-### Files
-- `index.html` — portfolio grid / canvas view
-- `flaus-project.html` — Flaus project page
-- `pax-project.html` — Pax project page
-- `about.html` — about page
-- `gallery.js` — shared lightbox/gallery (IIFE), loaded on project pages
-- `shared layout pattern` — no shared CSS file; each page has inline `<style>`
+## Gallery
+Each page sets `window.GALLERY_IMAGES` before loading `gallery.js`. Always quote URLs in CSS background-image: `url("` + src + `")`, because file names have spaces. Detail: `map/objects/shared/gallery.md`.
 
-### Frame — all 4 gray strips, always fixed
-Every page must have:
-```html
-<div id="bl"></div>
-<div id="br"></div>
-```
-And in CSS:
-```css
-#bl { position: fixed; top:0; left:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; }
-#br { position: fixed; top:0; right:0; bottom:0; width:15px; background:#D9D9D9; z-index:950; pointer-events:none; }
-#nav    { position: fixed; top:0; left:0; right:0; height:28px; background:#D9D9D9; z-index:200; }
-#footer { position: fixed; bottom:0; left:0; right:0; height:28px; background:#D9D9D9; z-index:200; }
-```
-These must be visible on ALL screen sizes (desktop + mobile). Do NOT hide them in media queries.
-
-### Gallery (gallery.js)
-- Shared across all project pages
-- Each page defines `window.GALLERY_IMAGES = [...]` before loading gallery.js
-- Gallery overlay: `position:fixed; top:28px; bottom:28px; left:15px; right:15px; z-index:900`
-- **IMPORTANT**: Always quote URLs in CSS background-image: `url("` + src + `")` — unquoted URLs break on filenames with spaces
-
-### New project pages
-When creating a new project page:
-1. Copy `flaus-project.html` or `pax-project.html` as a template
-2. Include `<div id="bl"></div>` and `<div id="br"></div>` in the body
-3. Use the fixed frame CSS above
-4. Define `window.GALLERY_IMAGES` before `<script src="./gallery.js"></script>`
-5. Update `index.html` project list to include the new page URL
-6. Name the file `[project-name]-project.html`
+## New case studies
+Add them in the editor (`/admin` → Case Studies), not as new HTML files. `project.html` draws every one from content. (The old way, copying `flaus-project.html`, is retired: those files are now redirects.)

@@ -1,0 +1,156 @@
+{"root": "."}
+{"node": "AGENTS.md", "type": "", "title": "Naman Nanda site map", "description": "", "tags": ""}
+{"node": "CONTEXT.md", "type": "", "title": "How to walk and keep the map", "description": "", "tags": ""}
+{"node": "_meta/schema.md", "type": "", "title": "Note types", "description": "", "tags": ""}
+{"node": "effects/CONTEXT.md", "type": "", "title": "Before you change it: open these", "description": "", "tags": ""}
+{"node": "objects/CONTEXT.md", "type": "", "title": "Objects: the parts of the site", "description": "", "tags": ""}
+{"node": "objects/content/_index.md", "type": "", "title": "Content", "description": "", "tags": ""}
+{"node": "objects/content/about-content.md", "type": "content", "title": "About content", "description": "About page content: SITE.about (bio + sections with layouts)", "tags": ""}
+{"node": "objects/content/featured.md", "type": "content", "title": "Featured (Project view)", "description": "Work page Project view items: SITE.featured (image, project, column, row, width)", "tags": ""}
+{"node": "objects/content/home-slides.md", "type": "content", "title": "Home slides", "description": "Homepage slides: SITE.home (image, label, optional ink colours)", "tags": ""}
+{"node": "objects/content/products.md", "type": "content", "title": "Products", "description": "Work page Object view items: SITE.products (name, year, client, image, hover image, linked project)", "tags": ""}
+{"node": "objects/content/projects.md", "type": "content", "title": "Projects (Case Studies)", "description": "Case studies: SITE.projects[slug] (title, info, blocks, card, hidden) and projectOrder", "tags": ""}
+{"node": "objects/content/site-content-store.md", "type": "content", "title": "Content store", "description": "Where content is stored: Supabase site_content draft + published rows, media bucket, and the bundled backup copy", "tags": ""}
+{"node": "objects/pages/_index.md", "type": "", "title": "Pages", "description": "", "tags": ""}
+{"node": "objects/pages/about.md", "type": "page", "title": "About (`about.html`)", "description": "About page: bio + sections card, Canvas drawing, Emoji Collage, camera capture", "tags": ""}
+{"node": "objects/pages/editor.md", "type": "page", "title": "Editor (`admin.html`, at `/admin`)", "description": "The editor / CMS (admin.html at /admin): tabs for Case Studies, Project view, Product view, Home, About", "tags": ""}
+{"node": "objects/pages/home.md", "type": "page", "title": "Home (`index.html`)", "description": "Homepage: full-screen images with the ink-flash threshold; click/tap enters Work", "tags": ""}
+{"node": "objects/pages/leftover-pages.md", "type": "page", "title": "Leftover pages", "description": "Old pages still in the folder: project redirects, earlier About versions, homepage experiment", "tags": ""}
+{"node": "objects/pages/project-page.md", "type": "page", "title": "Project page (`project.html`, served at `/p/<slug>`)", "description": "Case study page (project.html at /p/<slug>): info card + blocks rendered from SITE.projects", "tags": ""}
+{"node": "objects/pages/work.md", "type": "page", "title": "Work (`products.html`)", "description": "Work page (products.html): Object view grid + Project view, switched by the bottom pill", "tags": ""}
+{"node": "objects/shared/_index.md", "type": "", "title": "Shared", "description": "", "tags": ""}
+{"node": "objects/shared/content-loader.md", "type": "shared", "title": "Content loader (`cms.js`)", "description": "cms.js: loads published content (or the draft in preview) into window.SITE before each page runs", "tags": ""}
+{"node": "objects/shared/dev-server.md", "type": "shared", "title": "Local dev server (`server.js`)", "description": "server.js: the local preview server (port 8090) and local-mode editor saving", "tags": ""}
+{"node": "objects/shared/frame-and-font.md", "type": "shared", "title": "Frame, font and look rules", "description": "Sitewide look: the four fixed grey strips, ABC Areal font, and image/text rules", "tags": ""}
+{"node": "objects/shared/gallery.md", "type": "shared", "title": "Gallery (`gallery.js`)", "description": "gallery.js: full-screen gallery / lightbox on case study pages", "tags": ""}
+{"node": "objects/shared/page-transition.md", "type": "shared", "title": "Page transition (`page-transition.js`)", "description": "page-transition.js: fade + blur between pages, and the back-button fix", "tags": ""}
+{"node": "objects/shared/status-bar.md", "type": "shared", "title": "Status bar hints (`status.js`)", "description": "status.js: hover hints shown in the bottom bar", "tags": ""}
+{"node": "processes/CONTEXT.md", "type": "", "title": "Processes: how things move", "description": "", "tags": ""}
+{"node": "processes/go-live.md", "type": "process", "title": "go-live", "description": "Code goes live by git push of main in naman-nanda; Vercel project nuhmunnnn serves www.namannanda.com", "tags": ""}
+{"node": "processes/load-content.md", "type": "process", "title": "load-content", "description": "Page load: cms.js fetches published (or draft in preview), falls back to the bundled copy, normalises, hides hidden projects", "tags": ""}
+{"node": "processes/publish-content.md", "type": "process", "title": "publish-content", "description": "Editor saves a draft, Publish copies it to the published row, live pages read it on next load", "tags": ""}
+{"edge": ["AGENTS.md", "objects/pages/_index.md"]}
+{"edge": ["AGENTS.md", "objects/shared/_index.md"]}
+{"edge": ["AGENTS.md", "objects/content/_index.md"]}
+{"edge": ["AGENTS.md", "processes/CONTEXT.md"]}
+{"edge": ["AGENTS.md", "effects/CONTEXT.md"]}
+{"edge": ["AGENTS.md", "_meta/schema.md"]}
+{"edge": ["AGENTS.md", "processes/publish-content.md"]}
+{"edge": ["AGENTS.md", "CONTEXT.md"]}
+{"edge": ["CONTEXT.md", "AGENTS.md"]}
+{"edge": ["CONTEXT.md", "effects/CONTEXT.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/pages/home.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/content/home-slides.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/shared/content-loader.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/pages/work.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/content/products.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/content/featured.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/pages/project-page.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/content/projects.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/shared/gallery.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/pages/about.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/content/about-content.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/pages/editor.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/content/site-content-store.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/shared/frame-and-font.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/shared/page-transition.md"]}
+{"edge": ["effects/CONTEXT.md", "processes/load-content.md"]}
+{"edge": ["effects/CONTEXT.md", "processes/go-live.md"]}
+{"edge": ["effects/CONTEXT.md", "objects/pages/leftover-pages.md"]}
+{"edge": ["objects/CONTEXT.md", "_templates/object.md"]}
+{"edge": ["objects/CONTEXT.md", "objects/pages/_index.md"]}
+{"edge": ["objects/CONTEXT.md", "objects/shared/_index.md"]}
+{"edge": ["objects/CONTEXT.md", "objects/content/_index.md"]}
+{"edge": ["objects/content/_index.md", "objects/content/about-content.md"]}
+{"edge": ["objects/content/_index.md", "objects/content/featured.md"]}
+{"edge": ["objects/content/_index.md", "objects/content/home-slides.md"]}
+{"edge": ["objects/content/_index.md", "objects/content/products.md"]}
+{"edge": ["objects/content/_index.md", "objects/content/projects.md"]}
+{"edge": ["objects/content/_index.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/content/about-content.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/content/about-content.md", "objects/pages/about.md"]}
+{"edge": ["objects/content/featured.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/content/featured.md", "objects/pages/work.md"]}
+{"edge": ["objects/content/featured.md", "objects/content/projects.md"]}
+{"edge": ["objects/content/home-slides.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/content/home-slides.md", "objects/pages/home.md"]}
+{"edge": ["objects/content/products.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/content/products.md", "objects/pages/work.md"]}
+{"edge": ["objects/content/products.md", "objects/content/featured.md"]}
+{"edge": ["objects/content/projects.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/content/projects.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/content/projects.md", "objects/pages/work.md"]}
+{"edge": ["objects/content/projects.md", "objects/content/featured.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/content/projects.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/content/products.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/content/featured.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/content/home-slides.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/content/about-content.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/pages/editor.md"]}
+{"edge": ["objects/content/site-content-store.md", "objects/shared/content-loader.md"]}
+{"edge": ["objects/pages/_index.md", "objects/pages/about.md"]}
+{"edge": ["objects/pages/_index.md", "objects/pages/editor.md"]}
+{"edge": ["objects/pages/_index.md", "objects/pages/home.md"]}
+{"edge": ["objects/pages/_index.md", "objects/pages/leftover-pages.md"]}
+{"edge": ["objects/pages/_index.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/pages/_index.md", "objects/pages/work.md"]}
+{"edge": ["objects/pages/about.md", "objects/content/about-content.md"]}
+{"edge": ["objects/pages/about.md", "objects/shared/status-bar.md"]}
+{"edge": ["objects/pages/about.md", "objects/shared/page-transition.md"]}
+{"edge": ["objects/pages/about.md", "objects/shared/frame-and-font.md"]}
+{"edge": ["objects/pages/about.md", "objects/pages/leftover-pages.md"]}
+{"edge": ["objects/pages/editor.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/pages/editor.md", "objects/shared/content-loader.md"]}
+{"edge": ["objects/pages/editor.md", "processes/publish-content.md"]}
+{"edge": ["objects/pages/home.md", "objects/content/home-slides.md"]}
+{"edge": ["objects/pages/home.md", "objects/shared/content-loader.md"]}
+{"edge": ["objects/pages/home.md", "objects/shared/page-transition.md"]}
+{"edge": ["objects/pages/home.md", "objects/shared/frame-and-font.md"]}
+{"edge": ["objects/pages/home.md", "objects/pages/leftover-pages.md"]}
+{"edge": ["objects/pages/leftover-pages.md", "objects/pages/about.md"]}
+{"edge": ["objects/pages/leftover-pages.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/pages/leftover-pages.md", "objects/pages/home.md"]}
+{"edge": ["objects/pages/project-page.md", "objects/content/projects.md"]}
+{"edge": ["objects/pages/project-page.md", "objects/shared/gallery.md"]}
+{"edge": ["objects/pages/project-page.md", "objects/shared/content-loader.md"]}
+{"edge": ["objects/pages/project-page.md", "objects/shared/frame-and-font.md"]}
+{"edge": ["objects/pages/project-page.md", "objects/shared/page-transition.md"]}
+{"edge": ["objects/pages/project-page.md", "objects/pages/leftover-pages.md"]}
+{"edge": ["objects/pages/work.md", "objects/content/products.md"]}
+{"edge": ["objects/pages/work.md", "objects/content/featured.md"]}
+{"edge": ["objects/pages/work.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/pages/work.md", "objects/shared/content-loader.md"]}
+{"edge": ["objects/pages/work.md", "objects/shared/status-bar.md"]}
+{"edge": ["objects/pages/work.md", "objects/shared/page-transition.md"]}
+{"edge": ["objects/shared/_index.md", "objects/shared/content-loader.md"]}
+{"edge": ["objects/shared/_index.md", "objects/shared/dev-server.md"]}
+{"edge": ["objects/shared/_index.md", "objects/shared/frame-and-font.md"]}
+{"edge": ["objects/shared/_index.md", "objects/shared/gallery.md"]}
+{"edge": ["objects/shared/_index.md", "objects/shared/page-transition.md"]}
+{"edge": ["objects/shared/_index.md", "objects/shared/status-bar.md"]}
+{"edge": ["objects/shared/content-loader.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/shared/content-loader.md", "objects/pages/home.md"]}
+{"edge": ["objects/shared/content-loader.md", "objects/pages/work.md"]}
+{"edge": ["objects/shared/content-loader.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/shared/content-loader.md", "objects/pages/about.md"]}
+{"edge": ["objects/shared/content-loader.md", "objects/pages/editor.md"]}
+{"edge": ["objects/shared/content-loader.md", "processes/load-content.md"]}
+{"edge": ["objects/shared/dev-server.md", "objects/pages/editor.md"]}
+{"edge": ["objects/shared/dev-server.md", "objects/content/site-content-store.md"]}
+{"edge": ["objects/shared/gallery.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/shared/page-transition.md", "objects/pages/home.md"]}
+{"edge": ["objects/shared/page-transition.md", "objects/pages/work.md"]}
+{"edge": ["objects/shared/page-transition.md", "objects/pages/project-page.md"]}
+{"edge": ["objects/shared/page-transition.md", "objects/pages/about.md"]}
+{"edge": ["objects/shared/status-bar.md", "objects/pages/about.md"]}
+{"edge": ["objects/shared/status-bar.md", "objects/pages/work.md"]}
+{"edge": ["objects/shared/status-bar.md", "objects/pages/project-page.md"]}
+{"edge": ["processes/CONTEXT.md", "processes/publish-content.md"]}
+{"edge": ["processes/CONTEXT.md", "processes/load-content.md"]}
+{"edge": ["processes/CONTEXT.md", "processes/go-live.md"]}
+{"edge": ["processes/go-live.md", "processes/publish-content.md"]}
+{"edge": ["processes/load-content.md", "objects/content/site-content-store.md"]}
+{"edge": ["processes/load-content.md", "objects/shared/content-loader.md"]}
+{"edge": ["processes/publish-content.md", "objects/pages/editor.md"]}
+{"edge": ["processes/publish-content.md", "objects/content/site-content-store.md"]}
+{"edge": ["processes/publish-content.md", "processes/load-content.md"]}
