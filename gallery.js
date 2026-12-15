@@ -627,5 +627,7 @@
   window.galleryRewire = wireUp;
   window.openGallery  = open;
   window.closeGallery = close;
+  // Lets a page tell whether the gallery is showing (stays true through the 0.2s fade-out)
+  window.galleryIsOpen = function () { return !!overlay && overlay.style.display !== 'none'; };
 
 }());

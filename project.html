@@ -917,6 +917,24 @@ clip.addEventListener('touchmove', e => {
   targetY = clampScroll(targetY + dy);
 }, { passive:true });
 
+// Escape closes the case study: back to wherever you came from (like swipe-back),
+// or the Work page if you landed here directly. If the gallery is open, Escape only
+// closes the gallery (gallery.js handles that). Off in the editor's preview.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || window.CMS_DRAFT) return;
+  if (window.galleryIsOpen && window.galleryIsOpen()) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  let fromHere = false;
+  try { fromHere = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (_) {}
+  if (fromHere && history.length > 1) {
+    document.body.classList.add('page-transitioning');
+    setTimeout(() => history.back(), 320);
+  } else {
+    go('/products.html');
+  }
+});
+
 document.addEventListener('keydown', e => {
   const map = { ArrowDown:80, ArrowUp:-80, PageDown:500, PageUp:-500 };
   if (map[e.key] !== undefined && !mobileLayout()) { e.preventDefault(); targetY = clampScroll(targetY + map[e.key]); }

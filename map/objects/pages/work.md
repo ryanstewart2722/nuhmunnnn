@@ -22,6 +22,7 @@ One page with two lenses on the same work, so switching is an animation, not a p
 - Mobile: "−" zoom-out bubble `#m-zoom-out`: `products.html:480`
 - Project links use `cmsProjectUrl(slug)` → `/p/<slug>`
 - Names too long for their space scroll sideways (marquee, same motion as gallery captions), in every mode: `products.html:1728`
+- Escape in Object view zooms back out to the grid (desktop: `zoomToCatalogue`; narrow screens: the zoom-out button). Does nothing in Project view or when already zoomed out.
 
 ## Connected to
 - **owned-by:** [products](../content/products.md), [featured](../content/featured.md)

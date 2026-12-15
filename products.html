@@ -1419,6 +1419,12 @@ document.addEventListener('mouseleave', () => {
 document.addEventListener('keydown', e => {
   if (e.key === '-') { e.preventDefault(); setViewMode('catalogue'); return; }
   if (e.key === '+' || e.key === '=') { e.preventDefault(); setViewMode('gallery');   return; }
+  // Escape: zoomed into an object → zoom back out to the full grid
+  if (e.key === 'Escape') {
+    if (_isMobileWork()) { if (mView === 'object' && mZoomed) { e.preventDefault(); document.getElementById('m-zoom-out').click(); } }
+    else if (!pvMode && !catMode) { e.preventDefault(); zoomToCatalogue(); }
+    return;
+  }
   if (catMode) return;
   const m = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' };
   if (m[e.key]) { navTo(m[e.key]); }

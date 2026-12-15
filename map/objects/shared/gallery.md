@@ -19,6 +19,7 @@ Kept as its own file and loaded only when needed. It reads `window.GALLERY_IMAGE
 - Phone sizing (smaller filmstrip, swipe): `gallery.js:13`
 - Overlay sits inside the frame: `position:fixed; top:28px; bottom:28px; left:15px; right:15px; z-index:900`
 - Background images must use quoted URLs (`url("…")`), because file names have spaces
+- `window.galleryIsOpen()` tells a page the gallery is showing (case study uses it so Escape closes only the gallery).
 
 ## Connected to
 - **owned-by:** [project-page](../pages/project-page.md)

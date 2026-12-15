@@ -23,6 +23,7 @@ One template + content means Naman adds a project in the editor without anyone w
 - Gallery: builds `window.GALLERY_IMAGES` from the blocks, then loads [gallery.js](../../../gallery.js): `project.html:1072`, `project.html:1085`
 - Mobile block layout: `project.html:1184`
 - Talks to the editor preview by `postMessage` (`cms-ready`, `cms-scroll`): `project.html:1321`
+- Escape leaves the case study: back to where you came from, or to the Work page if opened directly. If the gallery is open, Escape only closes the gallery (asks `galleryIsOpen()` from gallery.js). Off in the editor preview (`CMS_DRAFT`).
 
 ## Connected to
 - **owned-by:** [projects](../content/projects.md)
